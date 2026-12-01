@@ -1,0 +1,40 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+
+skinparam actor {
+    BackgroundColor #FFFFFF
+    BorderColor #1A237E
+}
+
+skinparam usecase {
+    BackgroundColor #FFFFFF
+    BorderColor #1A237E
+    ArrowColor #283593
+}
+
+left to right direction
+
+actor "User" as User
+actor "expo-sensors & expo-haptics" as Sensor <<Hardware>>
+actor "TMDB Discover API" as TMDB <<REST API>>
+
+rectangle "CineTrackReact - US6: Shake to Suggest" {
+    usecase "UC06a: Prefetch Filtered Recommendations" as UC_Prefetch
+    usecase "UC06b: Detect Deliberate Physical Shake" as UC_Detect
+    usecase "UC06c: Present Non-Repeating Suggestion" as UC_Show
+    usecase "Trigger Haptic Feedback" as UC_Haptic
+}
+
+User --> UC_Detect
+UC_Detect ..> UC_Haptic : <<include>>
+UC_Detect ..> UC_Show : <<include>>
+UC_Show ..> UC_Prefetch : <<include>>
+
+UC_Detect ..> Sensor : Accelerometer.addListener (on focus)
+UC_Haptic ..> Sensor : Haptics.impactAsync
+UC_Prefetch ..> TMDB : GET /3/discover/movie
+@enduml

@@ -1,0 +1,57 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+
+title US1 - User Registration and Sign-In (SSD - React Native)
+
+actor "User" as User
+participant ":CineTrackReact\n(System)" as System
+participant ":Firebase Auth\n(JS SDK)" as FirebaseAuth
+
+autonumber
+
+== Scenario: User Sign-In (Login) ==
+User -> System : enterCredentials(email, password) & tapLogin()
+activate System
+System -> System : validateLocalFormat(email, password)
+
+alt [Invalid format -> InvalidDataError]
+    System --> User : showValidationError("Email ou password inválidos")
+else [Valid format]
+    System -> FirebaseAuth : signInWithEmailAndPassword(email, password)
+    activate FirebaseAuth
+    alt [Auth Success]
+        FirebaseAuth --> System : userCredential + onAuthStateChanged(user)
+        System --> User : render MainTabs (AuthStack unmounted)
+    else [Auth Failure]
+        FirebaseAuth --> System : authError(code)
+        System --> User : showErrorBanner("Credenciais inválidas")
+    end
+    deactivate FirebaseAuth
+end
+deactivate System
+
+== Scenario: User Registration (Sign Up) ==
+User -> System : enterDetails(name, email, password, confirmPassword)
+activate System
+System -> System : validateRegistrationInput(...)
+
+alt [Validation error]
+    System --> User : showValidationError("Verifique os dados introduzidos")
+else [Valid input]
+    System -> FirebaseAuth : createUserWithEmailAndPassword(email, password)
+    activate FirebaseAuth
+    alt [Registration Success]
+        FirebaseAuth --> System : userCredential(uid)
+        System -> System : createInitialProfileDoc(uid, name, email)
+        System --> User : render MainTabs
+    else [Email already in use / Error]
+        FirebaseAuth --> System : authError(code)
+        System --> User : showErrorBanner("Email já registado")
+    end
+    deactivate FirebaseAuth
+end
+deactivate System
+@enduml

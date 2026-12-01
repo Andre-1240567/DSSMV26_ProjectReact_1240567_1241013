@@ -1,0 +1,44 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+
+title US5 - Locate Nearby Cinemas (SD - React Native MVC)
+
+actor "User" as User
+participant ":CinemasScreen\n(View/Ctrl)" as Screen
+participant ":useLocation\n(Hook)" as LocHook
+participant ":PreferencesContext\n(Ctrl)" as PrefCtx
+participant ":FoursquareService\n(API)" as FsqSvc
+participant ":expo-location" as ExpoLoc
+participant ":Foursquare API" as FSQ
+participant ":Linking API" as Linking
+
+autonumber
+
+User -> Screen : open CinemasTab
+activate Screen
+Screen -> LocHook : refreshLocation()
+activate LocHook
+LocHook -> ExpoLoc : requestForegroundPermissionsAsync()
+ExpoLoc --> LocHook : { status: "granted" }
+LocHook -> ExpoLoc : getCurrentPositionAsync()
+ExpoLoc --> LocHook : { latitude, longitude }
+LocHook --> Screen : coords
+deactivate LocHook
+
+Screen -> PrefCtx : read preferences.cinemaRadiusKm
+Screen -> FsqSvc : searchNearbyCinemas(lat, lon, radiusKm * 1000)
+activate FsqSvc
+FsqSvc -> FSQ : GET /places/search (Bearer token, cat=10024)
+FSQ --> FsqSvc : PlaceDto[]
+FsqSvc --> Screen : Cinema[] (sorted by distance)
+deactivate FsqSvc
+
+Screen --> User : render CinemaMap (circle + pins) & FlatList
+User -> Screen : toggle ViewMode (Both / Map / List) or tap pin
+User -> Screen : tap "Direções" on CinemaCard
+Screen -> Linking : openURL("geo:lat,lng?q=name" / maps fallback)
+deactivate Screen
+@enduml

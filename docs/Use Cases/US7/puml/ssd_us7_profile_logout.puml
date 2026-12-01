@@ -1,0 +1,41 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+
+title US7 - User Profile & Secure Sign Out (SSD - React Native)
+
+actor "User" as User
+participant ":ProfileScreen\n(CineTrackReact)" as Screen
+participant ":AuthContext" as AuthCtx
+participant ":Cloud Firestore" as Firestore
+participant ":Firebase Auth" as FirebaseAuth
+
+autonumber
+
+User -> Screen : open ProfileTab
+activate Screen
+Screen -> AuthCtx : read current user metadata (name, email, uid, createdAt)
+Screen -> Firestore : fetch user lists & compute UserMovieStats
+Firestore --> Screen : totalLists & movieStats
+Screen --> User : display account profile & statistics
+
+User -> Screen : tap "Terminar Sessão"
+Screen --> User : show confirmation Alert
+
+alt [User cancels]
+    User -> Screen : tap "Cancelar"
+    Screen --> User : keep session active
+else [User confirms]
+    User -> Screen : tap "Sair"
+    Screen -> AuthCtx : signOut()
+    activate AuthCtx
+    AuthCtx -> FirebaseAuth : signOut(auth)
+    FirebaseAuth --> AuthCtx : onAuthStateChanged(null)
+    AuthCtx --> Screen : setUser(null) -> RootNavigator switches to AuthStack
+    deactivate AuthCtx
+    Screen --> User : render LoginScreen (MainTabs unmounted)
+end
+deactivate Screen
+@enduml

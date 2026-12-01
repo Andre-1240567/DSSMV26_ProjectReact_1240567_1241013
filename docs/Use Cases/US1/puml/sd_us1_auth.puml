@@ -1,0 +1,57 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+
+title US1 - Authentication Realization Diagram (React Native MVC)
+
+actor "User" as User
+participant ":LoginScreen\n(View/Ctrl)" as Screen
+participant ":DomainValidator\n(Model)" as Validator
+participant ":AuthContext\n(Controller)" as AuthCtx
+participant ":AuthService\n(API)" as AuthSvc
+participant ":FirebaseAuth" as Firebase
+participant ":RootNavigator" as Nav
+
+autonumber
+
+User -> Screen : fillForm(email, password) & press "Entrar"
+activate Screen
+
+Screen -> Validator : validateEmail(email) & validatePassword(password)
+activate Validator
+Validator --> Screen : ok (or throws InvalidDataError)
+deactivate Validator
+
+Screen -> Screen : setIsSubmitting(true)
+Screen -> AuthCtx : signIn(email, password)
+activate AuthCtx
+
+AuthCtx -> AuthSvc : login(email, password)
+activate AuthSvc
+
+AuthSvc -> Firebase : signInWithEmailAndPassword(auth, email, password)
+activate Firebase
+
+alt [Success]
+    Firebase --> AuthSvc : UserCredential
+    AuthSvc --> AuthCtx : mapped User
+    Firebase -->> AuthCtx : onAuthStateChanged(firebaseUser)
+    AuthCtx -> AuthCtx : setUser(mappedUser)
+    AuthCtx -> Nav : re-render with user != null
+    activate Nav
+    Nav --> User : mount MainTabs (ListsScreen)
+    deactivate Nav
+else [FirebaseError]
+    Firebase --> AuthSvc : rejects with FirebaseError
+    deactivate Firebase
+    AuthSvc --> AuthCtx : throws friendly error message
+    deactivate AuthSvc
+    AuthCtx --> Screen : rejects Promise
+    deactivate AuthCtx
+    Screen -> Screen : setError(message) & setIsSubmitting(false)
+    Screen --> User : display error message
+end
+deactivate Screen
+@enduml

@@ -1,0 +1,44 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+
+title US7 - User Profile & Secure Sign Out (SD - React Native MVC)
+
+actor "User" as User
+participant ":ProfileScreen\n(View/Ctrl)" as Screen
+participant ":AuthContext\n(Controller)" as AuthCtx
+participant ":UserMovieStats\n(Pure TS Model)" as Stats
+participant ":FirestoreService\n(API)" as FSService
+participant ":AuthService\n(API)" as AuthSvc
+participant ":RootNavigator" as Nav
+
+autonumber
+
+User -> Screen : open ProfileTab
+activate Screen
+Screen -> AuthCtx : read current user (uid, name, email, registrationDate)
+Screen -> FSService : getUserListsAndMovies(user.userId)
+activate FSService
+FSService --> Screen : { listsCount, savedMovies[] }
+deactivate FSService
+Screen -> Stats : calculate(savedMovies)
+activate Stats
+Stats --> Screen : statsSummary (watched, favorites, avgScore)
+deactivate Stats
+Screen --> User : render ProfileCard & Statistics
+
+User -> Screen : tap "Terminar Sessão" & confirm Alert
+Screen -> AuthCtx : signOut()
+activate AuthCtx
+AuthCtx -> AuthSvc : logout()
+AuthSvc --> AuthCtx : Firebase signOut completed
+AuthCtx -> AuthCtx : setUser(null)
+AuthCtx -> Nav : re-render with user == null
+deactivate AuthCtx
+activate Nav
+Nav --> User : unmount MainStack & mount AuthStack (LoginScreen)
+deactivate Nav
+deactivate Screen
+@enduml

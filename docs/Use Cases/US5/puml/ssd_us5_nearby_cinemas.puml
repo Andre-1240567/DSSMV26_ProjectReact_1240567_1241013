@@ -1,0 +1,46 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+
+title US5 - Locate Nearby Cinemas (SSD - React Native + Expo Location)
+
+actor "User" as User
+participant ":CinemasScreen\n(CineTrackReact)" as System
+participant ":expo-location\n(GPS)" as GPS
+participant ":Foursquare\nPlaces API" as FSQ
+participant ":External Maps\n(Linking)" as Maps
+
+autonumber
+
+User -> System : open CinemasTab
+activate System
+
+System -> GPS : requestForegroundPermissionsAsync()
+activate GPS
+alt [Permission Denied]
+    GPS --> System : status = "denied"
+    System --> User : show permission prompt + openSettings() option
+else [Permission Granted]
+    GPS --> System : status = "granted"
+    System -> GPS : getCurrentPositionAsync()
+    GPS --> System : { latitude, longitude }
+    deactivate GPS
+
+    System -> System : read cinemaRadiusKm from PreferencesContext
+    System -> FSQ : GET /places/search (ll, radius, categories=10024)
+    activate FSQ
+    FSQ --> System : 200 OK (Cinema[])
+    deactivate FSQ
+
+    System --> User : render interactive Map (circle + pins) & FlatList
+end
+deactivate System
+
+User -> System : tap "Directions" on a cinema
+activate System
+System -> Maps : Linking.openURL("geo:lat,lng?q=..." / web fallback)
+Maps --> User : open turn-by-turn navigation
+deactivate System
+@enduml

@@ -1,0 +1,58 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+
+title US2 - Create and Manage Movie Lists (SD - React Native MVC)
+
+actor "User" as User
+participant ":ListsScreen\n(View/Ctrl)" as Screen
+participant ":CreateListModal\n(View)" as Modal
+participant ":DomainValidator\n(Model)" as Validator
+participant ":FirestoreService\n(API)" as Service
+participant ":Cloud Firestore" as Firestore
+
+autonumber
+
+== Real-Time Subscription ==
+Screen -> Service : subscribeToUserLists(uid, callback)
+activate Service
+Service -> Firestore : onSnapshot(collection(db, "users", uid, "lists"))
+activate Firestore
+Firestore --> Service : QuerySnapshot
+Service --> Screen : callback(MovieList[])
+deactivate Service
+Screen --> User : render FlatList (or EmptyState)
+
+== Create Custom List ==
+User -> Screen : tap "+" FAB
+Screen -> Modal : open()
+User -> Modal : enterName(name) & tap "Criar"
+Modal -> Validator : validateListName(name)
+activate Validator
+alt [Empty Name]
+    Validator --> Modal : throws InvalidDataError
+    Modal --> User : show inline error
+else [Valid Name]
+    Validator --> Modal : trimmedName
+    deactivate Validator
+    Modal -> Service : createList(uid, trimmedName)
+    activate Service
+    Service -> Firestore : setDoc(docRef, { listId, name, createdAt })
+    Firestore --> Service : resolved
+    Firestore -->> Service : pushes updated snapshot
+    deactivate Service
+    Modal -> Modal : close()
+    Screen --> User : FlatList updated automatically
+end
+
+== Delete List ==
+User -> Screen : tap delete icon & confirm Alert
+Screen -> Service : deleteList(uid, listId)
+activate Service
+Service -> Firestore : deleteDoc(docRef)
+Firestore -->> Screen : snapshot pushes updated list
+deactivate Firestore
+deactivate Service
+@enduml

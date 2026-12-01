@@ -1,0 +1,32 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+
+title US9 - Local Filter & Sort Collection (SD - React Native MVC)
+
+actor "User" as User
+participant ":ListDetailsScreen\n(View/Ctrl)" as Screen
+participant ":useMemo\n(React Hook)" as Memo
+participant ":SavedMovieFilterSorter\n(Pure TS Model)" as Sorter
+
+autonumber
+
+User -> Screen : select WatchStatus chip / type query / pick SortOption
+activate Screen
+Screen -> Screen : setStatusFilter(...) / setQuery(...) / setSortOption(...)
+Screen -> Memo : recompute visibleMovies
+activate Memo
+Memo -> Sorter : filterAndSort(rawMovies, status, query, sortOption)
+activate Sorter
+Sorter -> Sorter : filter(rawMovies, status, query)
+Sorter -> Sorter : sort(filtered, sortOption) [immutable copy + tie-breaker]
+Sorter --> Memo : visibleMovies[]
+deactivate Sorter
+Memo --> Screen : visibleMovies[]
+deactivate Memo
+
+Screen --> User : update FlatList & counter ("X de Y filmes")
+deactivate Screen
+@enduml

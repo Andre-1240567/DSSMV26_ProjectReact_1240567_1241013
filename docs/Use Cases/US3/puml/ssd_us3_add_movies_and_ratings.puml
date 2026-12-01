@@ -1,0 +1,55 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+
+title US3 - Add Movies to Lists & Submit Ratings (SSD - React Native)
+
+actor "User" as User
+participant ":CineTrackReact\n(ListDetails / MovieDetails)" as System
+participant ":Cloud Firestore" as Firestore
+participant ":TMDB REST API\n(Guest Session)" as TMDB
+
+autonumber
+
+== Scenario: Add Movie to List ==
+User -> System : selectList(listId) & addMovie(movieData, status)
+activate System
+System -> System : DomainValidator.validateSavedMovie(movieData)
+System -> Firestore : setDoc("users/{uid}/lists/{listId}/movies/{tmdbId}")
+activate Firestore
+Firestore --> System : saved confirmation + snapshot update
+deactivate Firestore
+System --> User : show success feedback & update list
+deactivate System
+
+== Scenario: Rate Movie (Firestore + TMDB POST) ==
+User -> System : open RatingModal & submit(score [1..5], comment)
+activate System
+System -> System : DomainValidator.validateRatingScore(score)
+alt [Invalid score]
+    System --> User : showError("Nota deve estar entre 1.0 e 5.0")
+else [Valid score]
+    par Async Cloud & REST Persistence
+        System -> Firestore : updateDoc(movieRef, { rating })
+    else
+        System -> TMDB : POST /3/movie/{id}/rating { value: score * 2 }
+    end
+    Firestore --> System : ok
+    TMDB --> System : 201 Created
+    System --> User : close modal & update movie rating card
+end
+deactivate System
+
+== Scenario: Delete Movie (Firestore + TMDB DELETE) ==
+User -> System : tap delete & confirm
+activate System
+par
+    System -> Firestore : deleteDoc(movieRef)
+else
+    System -> TMDB : DELETE /3/movie/{id}/rating
+end
+System --> User : remove item from FlatList
+deactivate System
+@enduml

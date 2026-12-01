@@ -1,0 +1,37 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+
+skinparam actor {
+    BackgroundColor #FFFFFF
+    BorderColor #1A237E
+}
+
+skinparam usecase {
+    BackgroundColor #FFFFFF
+    BorderColor #1A237E
+    ArrowColor #283593
+}
+
+left to right direction
+
+actor "Authenticated User" as User
+
+rectangle "CineTrackReact - US9: Filter & Sort Local Collection" {
+    usecase "UC09a: Filter by WatchStatus" as UC_Status
+    usecase "UC09b: Search Saved Movies by Title" as UC_Query
+    usecase "UC09c: Sort Collection (Title / Rating / Year)" as UC_Sort
+    usecase "Execute Pure TS Domain Logic\n(SavedMovieFilterSorter)" as UC_Logic
+}
+
+User --> UC_Status
+User --> UC_Query
+User --> UC_Sort
+
+UC_Status ..> UC_Logic : <<include>>
+UC_Query ..> UC_Logic : <<include>>
+UC_Sort ..> UC_Logic : <<include>>
+@enduml

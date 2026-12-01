@@ -1,0 +1,47 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+
+skinparam actor {
+    BackgroundColor #FFFFFF
+    BorderColor #1A237E
+}
+
+skinparam usecase {
+    BackgroundColor #FFFFFF
+    BorderColor #1A237E
+    ArrowColor #283593
+}
+
+left to right direction
+
+actor "Authenticated User" as User
+actor "Cloud Firestore" as Firestore <<BaaS>>
+actor "TMDB REST API" as TMDB <<REST API>>
+
+rectangle "CineTrackReact - US3: Add Movies & Submit Ratings" {
+    usecase "UC03a: View Movies in Collection" as UC_List
+    usecase "UC03b: Add Movie with WatchStatus" as UC_Add
+    usecase "UC03c: Rate Movie (1.0 - 5.0 Stars)" as UC_Rate
+    usecase "UC03d: Remove Movie from List" as UC_Remove
+    usecase "Validate Domain Rules\n(InvalidRatingError / InvalidDataError)" as UC_Val
+}
+
+User --> UC_List
+User --> UC_Add
+User --> UC_Rate
+User --> UC_Remove
+
+UC_Add ..> UC_Val : <<include>>
+UC_Rate ..> UC_Val : <<include>>
+
+UC_List ..> Firestore : onSnapshot(lists/{id}/movies)
+UC_Add ..> Firestore : setDoc
+UC_Rate ..> Firestore : updateDoc(rating)
+UC_Rate ..> TMDB : POST /3/movie/{id}/rating
+UC_Remove ..> Firestore : deleteDoc
+UC_Remove ..> TMDB : DELETE /3/movie/{id}/rating
+@enduml

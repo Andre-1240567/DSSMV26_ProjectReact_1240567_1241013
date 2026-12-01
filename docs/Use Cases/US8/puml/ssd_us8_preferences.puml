@@ -1,0 +1,49 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+
+title US8 - Local User Preferences Persistence (SSD - AsyncStorage)
+
+actor "User" as User
+participant ":ProfileScreen\n(Preferences UI)" as Screen
+participant ":PreferencesContext\n(Controller)" as PrefCtx
+participant ":DomainValidator\n(Model)" as Validator
+participant ":PreferencesStorage\n(AsyncStorage)" as Storage
+
+autonumber
+
+== App Startup ==
+PrefCtx -> Storage : AsyncStorage.getItem("@cinetrack_preferences")
+activate Storage
+Storage --> PrefCtx : JSON string or null (fallback defaults)
+deactivate Storage
+PrefCtx -> PrefCtx : setPreferences(loadedOrDefaults)
+
+== Update Preferences ==
+User -> Screen : adjust radius, region, minRating, providers, shakeThreshold, theme & save
+activate Screen
+Screen -> PrefCtx : updatePreferences(newPrefs)
+activate PrefCtx
+
+PrefCtx -> Validator : validatePreferences(newPrefs)
+activate Validator
+alt [Invalid values -> InvalidDataError]
+    Validator --> PrefCtx : throws InvalidDataError
+    PrefCtx --> Screen : rejects with validation message
+    Screen --> User : display inline error
+else [Valid values]
+    Validator --> PrefCtx : validatedPrefs
+    deactivate Validator
+    PrefCtx -> Storage : AsyncStorage.setItem(key, JSON.stringify(validatedPrefs))
+    activate Storage
+    Storage --> PrefCtx : resolved Promise
+    deactivate Storage
+    PrefCtx -> PrefCtx : setPreferences(validatedPrefs) & invalidate Shake cache
+    PrefCtx --> Screen : resolved
+    deactivate PrefCtx
+    Screen --> User : show success feedback & apply theme/settings
+end
+deactivate Screen
+@enduml

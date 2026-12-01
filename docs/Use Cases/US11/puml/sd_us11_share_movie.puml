@@ -1,0 +1,31 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+
+title US11 - Share Movie Card Externally (SD - React Native MVC)
+
+actor "User" as User
+participant ":MovieDetails / ListDetails\n(View/Ctrl)" as Screen
+participant ":MovieShareFormatter\n(Pure TS Model)" as Formatter
+participant ":Share API\n(react-native)" as ShareAPI
+
+autonumber
+
+User -> Screen : tap "Partilhar" icon
+activate Screen
+Screen -> Formatter : formatSavedMovie(movie) / formatMovie(movie)
+activate Formatter
+Formatter -> Formatter : build title, rating, truncated overview & TMDB URL
+Formatter --> Screen : shareText : string
+deactivate Formatter
+
+Screen -> ShareAPI : Share.share({ title: movie.title, message: shareText })
+activate ShareAPI
+ShareAPI --> User : present native Android / iOS Share Sheet
+User -> ShareAPI : select target app or dismiss
+ShareAPI --> Screen : ShareActionResult
+deactivate ShareAPI
+deactivate Screen
+@enduml

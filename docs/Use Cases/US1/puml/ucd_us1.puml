@@ -1,0 +1,43 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+
+skinparam actor {
+    BackgroundColor #FFFFFF
+    BorderColor #1A237E
+}
+
+skinparam usecase {
+    BackgroundColor #FFFFFF
+    BorderColor #1A237E
+    ArrowColor #283593
+}
+
+left to right direction
+
+actor "User" as User
+actor "Firebase Authentication\n(JS SDK)" as FbAuth <<BaaS>>
+actor "Cloud Firestore" as Firestore <<Database>>
+
+rectangle "CineTrackReact - US1: User Registration & Sign-In" {
+    usecase "UC01a: Register New Account" as UC01a
+    usecase "UC01b: Sign In with Email & Password" as UC01b
+    usecase "Validate Credentials Locally\n(DomainValidator)" as UC_Val
+    usecase "Update Reactive AuthContext" as UC_Session
+}
+
+User --> UC01a
+User --> UC01b
+
+UC01a ..> UC_Val : <<include>>
+UC01b ..> UC_Val : <<include>>
+
+UC01a ..> UC_Session : <<include>>
+UC01b ..> UC_Session : <<include>>
+
+UC_Session ..> FbAuth : createUser / signInWithEmail
+UC01a ..> Firestore : creates users/{uid} profile
+@enduml

@@ -1,0 +1,42 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+
+skinparam actor {
+    BackgroundColor #FFFFFF
+    BorderColor #1A237E
+}
+
+skinparam usecase {
+    BackgroundColor #FFFFFF
+    BorderColor #1A237E
+    ArrowColor #283593
+}
+
+left to right direction
+
+actor "User" as User
+actor "External Messaging Apps\n(OS Share Sheet)" as ShareApps <<External Apps>>
+
+rectangle "CineTrackReact - US11: External Movie Sharing" {
+    usecase "UC11a: Share Movie from Details" as UC_Detail
+    usecase "UC11b: Share Saved Movie from List" as UC_List
+    usecase "UC11c: Share Shake Recommendation" as UC_Shake
+    usecase "Format Message (MovieShareFormatter)" as UC_Format
+    usecase "Invoke Native Share.share()" as UC_Native
+}
+
+User --> UC_Detail
+User --> UC_List
+User --> UC_Shake
+
+UC_Detail ..> UC_Format : <<include>>
+UC_List ..> UC_Format : <<include>>
+UC_Shake ..> UC_Format : <<include>>
+
+UC_Format ..> UC_Native : <<include>>
+UC_Native ..> ShareApps : Share.share({ message })
+@enduml

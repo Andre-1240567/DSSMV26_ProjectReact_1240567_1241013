@@ -1,0 +1,45 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+
+title US2 - Create and Manage Movie Lists (SSD - React Native)
+
+actor "User" as User
+participant ":ListsScreen\n(CineTrackReact)" as System
+participant ":Cloud Firestore" as Firestore
+
+autonumber
+
+== Scenario: Subscribe & Read Lists ==
+User -> System : open ListsScreen
+activate System
+System -> Firestore : onSnapshot("users/{uid}/lists")
+activate Firestore
+Firestore --> System : MovieList[] snapshot
+System --> User : render FlatList of collections
+deactivate System
+
+== Scenario: Create List ==
+User -> System : tap "+" & submitListName(name)
+activate System
+System -> System : DomainValidator.validateListName(name)
+alt [Invalid / Empty Name]
+    System --> User : showError("Nome da lista obrigatório")
+else [Valid Name]
+    System -> Firestore : addDoc("users/{uid}/lists", { name, createdAt })
+    Firestore --> System : document created & pushes new snapshot
+    System --> User : close modal & refresh FlatList
+end
+deactivate System
+
+== Scenario: Delete List ==
+User -> System : tap delete icon on list & confirm Alert
+activate System
+System -> Firestore : deleteDoc("users/{uid}/lists/{listId}")
+Firestore --> System : snapshot updated (item removed)
+deactivate Firestore
+System --> User : update FlatList
+deactivate System
+@enduml

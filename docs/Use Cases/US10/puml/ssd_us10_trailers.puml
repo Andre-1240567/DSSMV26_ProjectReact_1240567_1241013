@@ -1,0 +1,38 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+
+title US10 - Watch Official Trailer (SSD - TMDB + React Native Linking)
+
+actor "User" as User
+participant ":MovieDetailsScreen\n(CineTrackReact)" as Screen
+participant ":TmdbService\n(REST API)" as TMDB
+participant ":Linking API\n(YouTube / Browser)" as Linking
+
+autonumber
+
+User -> Screen : tap "Ver Trailer"
+activate Screen
+Screen -> TMDB : GET /3/movie/{id}/videos
+activate TMDB
+TMDB --> Screen : VideoDto[] (site, type, official, key)
+deactivate TMDB
+
+alt [No YouTube trailer found]
+    Screen --> User : show alert ("Nenhum trailer disponível para este filme")
+else [Trailer key found]
+    Screen -> Linking : canOpenURL("vnd.youtube:" + key)
+    activate Linking
+    alt [YouTube App Installed]
+        Screen -> Linking : openURL("vnd.youtube:" + key)
+        Linking --> User : launch native YouTube app
+    else [Not Installed -> Web Fallback]
+        Screen -> Linking : openURL("https://www.youtube.com/watch?v=" + key)
+        Linking --> User : open trailer in default web browser
+    end
+    deactivate Linking
+end
+deactivate Screen
+@enduml

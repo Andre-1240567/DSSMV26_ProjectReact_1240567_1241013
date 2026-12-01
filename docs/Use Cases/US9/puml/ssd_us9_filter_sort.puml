@@ -1,0 +1,32 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+
+title US9 - Local Filter & Sort Collection (SSD - Pure TypeScript Model)
+
+actor "User" as User
+participant ":ListDetailsScreen\n(View / Controller)" as Screen
+participant ":SavedMovieFilterSorter\n(Pure TS Model)" as Model
+
+autonumber
+
+User -> Screen : tap WatchStatus chip / type query / choose SortOption
+activate Screen
+Screen -> Screen : update state (statusFilter, searchQuery, sortOption)
+
+Screen -> Model : filterAndSort(rawMovies, statusFilter, searchQuery, sortOption)
+activate Model
+Model -> Model : filter by status & case-insensitive title match
+Model -> Model : sort immutably using comparator + deterministic tie-breaker
+Model --> Screen : filteredSortedMovies[]
+deactivate Model
+
+alt [filteredSortedMovies.length > 0]
+    Screen --> User : re-render FlatList & update counter ("X de Y filmes")
+else [Empty result]
+    Screen --> User : render ListEmptyComponent ("Nenhum filme corresponde aos filtros")
+end
+deactivate Screen
+@enduml

@@ -1,0 +1,39 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+
+skinparam actor {
+    BackgroundColor #FFFFFF
+    BorderColor #1A237E
+}
+
+skinparam usecase {
+    BackgroundColor #FFFFFF
+    BorderColor #1A237E
+    ArrowColor #283593
+}
+
+left to right direction
+
+actor "Authenticated User" as User
+actor "Cloud Firestore" as Firestore <<BaaS>>
+
+rectangle "CineTrackReact - US2: Create & Manage Movie Lists" {
+    usecase "UC02a: View User Collections" as UC_View
+    usecase "UC02b: Create Custom List" as UC_Create
+    usecase "UC02c: Delete Custom List" as UC_Delete
+    usecase "Validate List Name\n(DomainValidator)" as UC_Val
+}
+
+User --> UC_View
+User --> UC_Create
+User --> UC_Delete
+
+UC_Create ..> UC_Val : <<include>>
+UC_View ..> Firestore : onSnapshot(users/{uid}/lists)
+UC_Create ..> Firestore : addDoc / setDoc
+UC_Delete ..> Firestore : deleteDoc
+@enduml

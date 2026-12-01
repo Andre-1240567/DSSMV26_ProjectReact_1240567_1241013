@@ -1,0 +1,39 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+
+skinparam actor {
+    BackgroundColor #FFFFFF
+    BorderColor #1A237E
+}
+
+skinparam usecase {
+    BackgroundColor #FFFFFF
+    BorderColor #1A237E
+    ArrowColor #283593
+}
+
+left to right direction
+
+actor "User" as User
+actor "AsyncStorage\n(Local Persistence)" as Storage <<Device Storage>>
+
+rectangle "CineTrackReact - US8: Local Preferences" {
+    usecase "UC08a: Configure Cinema Radius & Region" as UC_Geo
+    usecase "UC08b: Configure Shake Sensitivity & Filters" as UC_Filters
+    usecase "UC08c: Persist Settings Asynchronously" as UC_Save
+    usecase "Validate Rules (DomainValidator)" as UC_Val
+}
+
+User --> UC_Geo
+User --> UC_Filters
+
+UC_Geo ..> UC_Save : <<include>>
+UC_Filters ..> UC_Save : <<include>>
+UC_Save ..> UC_Val : <<include>>
+
+UC_Save ..> Storage : AsyncStorage.setItem()
+@enduml

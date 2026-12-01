@@ -1,0 +1,42 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+
+title US10 - Watch Official Trailer (SD - React Native Linking)
+
+actor "User" as User
+participant ":MovieDetailsScreen\n(View/Ctrl)" as Screen
+participant ":TmdbService\n(API)" as TmdbSvc
+participant ":TMDB REST API" as TMDB
+participant ":Linking API\n(react-native)" as Linking
+
+autonumber
+
+User -> Screen : tap "Ver Trailer"
+activate Screen
+Screen -> Screen : setLoadingTrailer(true)
+Screen -> TmdbSvc : getOfficialTrailerKey(movieId)
+activate TmdbSvc
+TmdbSvc -> TMDB : fetch("/3/movie/{id}/videos")
+TMDB --> TmdbSvc : results[]
+TmdbSvc -> TmdbSvc : find(site === "YouTube" && type === "Trailer")
+TmdbSvc --> Screen : videoKey : string | null
+deactivate TmdbSvc
+Screen -> Screen : setLoadingTrailer(false)
+
+alt [videoKey == null]
+    Screen --> User : Alert("Nenhum trailer disponível")
+else [videoKey != null]
+    Screen -> Linking : canOpenURL("vnd.youtube:" + videoKey)
+    alt [true]
+        Screen -> Linking : openURL("vnd.youtube:" + videoKey)
+        Linking --> User : YouTube native app plays trailer
+    else [false -> web fallback]
+        Screen -> Linking : openURL("https://www.youtube.com/watch?v=" + videoKey)
+        Linking --> User : browser plays trailer
+    end
+end
+deactivate Screen
+@enduml
