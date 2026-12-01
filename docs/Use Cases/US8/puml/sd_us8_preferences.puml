@@ -1,0 +1,52 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+
+title US8 - Local User Preferences Persistence (SD - React Native MVC)
+
+actor "User" as User
+participant ":PreferencesModal\n(View/Ctrl)" as Screen
+participant ":PreferencesContext\n(Controller)" as PrefCtx
+participant ":DomainValidator\n(Pure TS Model)" as Validator
+participant ":PreferencesStorage\n(Storage API)" as StorageSvc
+participant ":AsyncStorage" as AsyncStorage
+
+autonumber
+
+== Startup Load ==
+PrefCtx -> StorageSvc : loadPreferences()
+activate StorageSvc
+StorageSvc -> AsyncStorage : getItem("@cinetrack_preferences")
+AsyncStorage --> StorageSvc : JSON string | null
+StorageSvc --> PrefCtx : UserPreferences (or defaults)
+deactivate StorageSvc
+
+== Save Updated Preferences ==
+User -> Screen : edit radius, region, minRating, providers, shakeThreshold, theme
+User -> Screen : tap "Guardar"
+activate Screen
+Screen -> PrefCtx : updatePreferences(draftPrefs)
+activate PrefCtx
+PrefCtx -> Validator : validatePreferences(draftPrefs)
+activate Validator
+alt [Invalid bounds -> InvalidDataError]
+    Validator --> PrefCtx : throws InvalidDataError
+    PrefCtx --> Screen : rejects error message
+    Screen --> User : display inline validation error
+else [Valid preferences]
+    Validator --> PrefCtx : validatedPrefs
+    deactivate Validator
+    PrefCtx -> StorageSvc : savePreferences(validatedPrefs)
+    activate StorageSvc
+    StorageSvc -> AsyncStorage : setItem("@cinetrack_preferences", JSON.stringify(...))
+    AsyncStorage --> StorageSvc : resolved
+    deactivate StorageSvc
+    PrefCtx -> PrefCtx : setPreferences(validatedPrefs)
+    PrefCtx --> Screen : resolved
+    deactivate PrefCtx
+    Screen --> User : close modal & apply updated settings across tabs
+end
+deactivate Screen
+@enduml

@@ -1,0 +1,38 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+
+skinparam actor {
+    BackgroundColor #FFFFFF
+    BorderColor #1A237E
+}
+
+skinparam usecase {
+    BackgroundColor #FFFFFF
+    BorderColor #1A237E
+    ArrowColor #283593
+}
+
+left to right direction
+
+actor "User" as User
+actor "TMDB REST API" as TMDB <<REST API>>
+actor "YouTube / Web Browser\n(React Native Linking)" as YouTube <<External App>>
+
+rectangle "CineTrackReact - US10: Watch Official Trailer" {
+    usecase "UC10a: Fetch Official Trailer Key" as UC_Fetch
+    usecase "UC10b: Open Trailer in YouTube App" as UC_App
+    usecase "UC10c: Web Browser Fallback" as UC_Web
+}
+
+User --> UC_Fetch
+UC_Fetch ..> UC_App : <<include>>
+UC_App <.. UC_Web : <<extend>>
+
+UC_Fetch ..> TMDB : GET /3/movie/{id}/videos
+UC_App ..> YouTube : Linking.openURL("vnd.youtube:...")
+UC_Web ..> YouTube : Linking.openURL("https://youtube.com/...")
+@enduml

@@ -1,0 +1,51 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+
+title US3 - Add Movies & Submit Ratings (SD - React Native MVC)
+
+actor "User" as User
+participant ":ListDetailsScreen\n(View/Ctrl)" as Screen
+participant ":RatingModal\n(View)" as Modal
+participant ":DomainValidator\n(Model)" as Validator
+participant ":FirestoreService\n(API)" as FSService
+participant ":TmdbService\n(API)" as TmdbSvc
+participant ":Cloud Firestore" as Firestore
+participant ":TMDB REST API" as TMDB
+
+autonumber
+
+User -> Screen : select movie & tap "Avaliar"
+Screen -> Modal : open(savedMovie)
+User -> Modal : selectStars(score) & enterComment(comment) & submit
+Modal -> Validator : validateRatingScore(score)
+activate Validator
+
+alt [score < 1.0 || score > 5.0]
+    Validator --> Modal : throws InvalidRatingError
+    Modal --> User : display validation error
+else [Valid score]
+    Validator --> Modal : validatedScore
+    deactivate Validator
+
+    par Async Persistence & TMDB Sync
+        Modal -> FSService : updateMovieRating(uid, listId, movieId, rating)
+        activate FSService
+        FSService -> Firestore : updateDoc(movieDocRef, { rating })
+        Firestore --> FSService : resolved
+        deactivate FSService
+    else [tmdbId > 0]
+        Modal -> TmdbSvc : submitGuestRating(tmdbId, score)
+        activate TmdbSvc
+        TmdbSvc -> TMDB : POST /3/movie/{id}/rating { value: score * 2 }
+        TMDB --> TmdbSvc : 201 Created
+        deactivate TmdbSvc
+    end
+
+    Modal -> Modal : close()
+    Firestore -->> Screen : onSnapshot pushes updated movie list
+    Screen --> User : update SavedMovieCard stars & comment
+end
+@enduml

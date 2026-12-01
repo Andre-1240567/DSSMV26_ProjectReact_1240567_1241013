@@ -25,10 +25,22 @@ Como utilizador autenticado no **CineTrackReact**, pretendo abrir uma lista pers
 
 ---
 
-## 4. Diagrama de Sequência de Sistema (SSD)
+## 4. Diagramas UML (UCD, SSD & SD)
+
+### 4.1. Diagrama de Caso de Uso Dedicado (UCD)
+Ficheiro PlantUML: [`puml/ucd_us3.puml`](puml/ucd_us3.puml)
+
+![UCD US3](svg/ucd_us3.svg)
+
+### 4.2. Diagrama de Sequência de Sistema (SSD)
 Ficheiro PlantUML: [`puml/ssd_us3_add_movies_and_ratings.puml`](puml/ssd_us3_add_movies_and_ratings.puml)
 
 ![SSD US3](svg/ssd_us3_add_movies_and_ratings.svg)
+
+### 4.3. Diagrama de Sequência de Realização (SD)
+Ficheiro PlantUML: [`puml/sd_us3_add_movies_and_ratings.puml`](puml/sd_us3_add_movies_and_ratings.puml)
+
+![SD US3](svg/sd_us3_add_movies_and_ratings.svg)
 
 ---
 

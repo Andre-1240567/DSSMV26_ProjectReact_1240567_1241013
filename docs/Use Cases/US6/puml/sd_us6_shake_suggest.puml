@@ -1,0 +1,46 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+
+title US6 - Shake to Suggest (SD - React Native MVC & Lifecycle)
+
+actor "User" as User
+participant ":ListsScreen\n(View/Ctrl)" as Screen
+participant ":useShakeDetector\n(Hook)" as Hook
+participant ":expo-sensors\n(Accelerometer)" as Accel
+participant ":expo-haptics" as Haptics
+participant ":TmdbService\n(API)" as TmdbSvc
+participant ":ShakeSuggestionModal\n(View)" as Modal
+
+autonumber
+
+Screen -> TmdbSvc : discoverMovies(preferences, page=1)
+TmdbSvc --> Screen : cachedPool[20]
+
+Screen -> Hook : useFocusEffect -> subscribe(thresholdG)
+activate Hook
+Hook -> Accel : setUpdateInterval(100) & addListener(cb)
+
+User -> Accel : shake smartphone
+Accel --> Hook : { x, y, z }
+Hook -> Hook : compute g = sqrt(x² + y² + z²) -> verify 2 peaks in 900ms + cooldown
+
+alt [isModalOpen == false]
+    Hook -> Haptics : impactAsync(ImpactFeedbackStyle.Medium)
+    Hook --> Screen : onShake()
+    Screen -> Screen : pick unseen random movie & mark seenId
+    Screen -> Modal : open(suggestedMovie)
+    Modal --> User : display poster, title & overview
+    opt [remaining unseen < 5]
+        Screen -> TmdbSvc : prefetch discoverMovies(preferences, page + 1)
+    end
+else [isModalOpen == true]
+    Hook -> Hook : ignore shake to prevent dialog stacking
+end
+
+Screen -> Hook : screen blur / AppState background
+Hook -> Accel : subscription.remove()
+deactivate Hook
+@enduml

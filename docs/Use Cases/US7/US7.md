@@ -15,10 +15,22 @@ Como utilizador autenticado no **CineTrackReact**, pretendo aceder ao ecrã de P
 
 ---
 
-## 3. Diagrama de Sequência de Sistema (SSD)
+## 3. Diagramas UML (UCD, SSD & SD)
+
+### 3.1. Diagrama de Caso de Uso Dedicado (UCD)
+Ficheiro PlantUML: [`puml/ucd_us7.puml`](puml/ucd_us7.puml)
+
+![UCD US7](svg/ucd_us7.svg)
+
+### 3.2. Diagrama de Sequência de Sistema (SSD)
 Ficheiro PlantUML: [`puml/ssd_us7_profile_logout.puml`](puml/ssd_us7_profile_logout.puml)
 
 ![SSD US7](svg/ssd_us7_profile_logout.svg)
+
+### 3.3. Diagrama de Sequência de Realização (SD)
+Ficheiro PlantUML: [`puml/sd_us7_profile_logout.puml`](puml/sd_us7_profile_logout.puml)
+
+![SD US7](svg/sd_us7_profile_logout.svg)
 
 ---
 

@@ -1,0 +1,40 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+
+skinparam actor {
+    BackgroundColor #FFFFFF
+    BorderColor #1A237E
+}
+
+skinparam usecase {
+    BackgroundColor #FFFFFF
+    BorderColor #1A237E
+    ArrowColor #283593
+}
+
+left to right direction
+
+actor "Authenticated User" as User
+actor "Firebase Authentication" as FbAuth <<BaaS>>
+actor "Cloud Firestore" as Firestore <<Database>>
+
+rectangle "CineTrackReact - US7: User Profile & Logout" {
+    usecase "UC07a: View Account Profile Metadata" as UC_Profile
+    usecase "UC07b: View Collection Statistics\n(UserMovieStats)" as UC_Stats
+    usecase "UC07c: Sign Out Safely" as UC_Logout
+    usecase "Reset Navigation Stack (AuthContext)" as UC_Reset
+}
+
+User --> UC_Profile
+User --> UC_Logout
+
+UC_Profile ..> UC_Stats : <<include>>
+UC_Logout ..> UC_Reset : <<include>>
+
+UC_Stats ..> Firestore : reads user lists & movies
+UC_Logout ..> FbAuth : signOut(auth)
+@enduml

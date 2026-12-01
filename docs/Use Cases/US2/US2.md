@@ -33,10 +33,22 @@ Como utilizador autenticado no **CineTrackReact**, pretendo criar, visualizar em
 
 ---
 
-## 5. Diagrama de Sequência de Sistema (SSD)
+## 5. Diagramas UML (UCD, SSD & SD)
+
+### 5.1. Diagrama de Caso de Uso Dedicado (UCD)
+Ficheiro PlantUML: [`puml/ucd_us2.puml`](puml/ucd_us2.puml)
+
+![UCD US2](svg/ucd_us2.svg)
+
+### 5.2. Diagrama de Sequência de Sistema (SSD)
 Ficheiro PlantUML: [`puml/ssd_us2_manage_lists.puml`](puml/ssd_us2_manage_lists.puml)
 
 ![SSD US2](svg/ssd_us2_manage_lists.svg)
+
+### 5.3. Diagrama de Sequência de Realização (SD)
+Ficheiro PlantUML: [`puml/sd_us2_manage_lists.puml`](puml/sd_us2_manage_lists.puml)
+
+![SD US2](svg/sd_us2_manage_lists.svg)
 
 ---
 

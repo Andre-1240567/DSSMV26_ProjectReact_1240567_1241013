@@ -37,14 +37,19 @@ Como um utilizador do **CineTrackReact**, pretendo criar uma conta ou iniciar se
 
 ---
 
-## 6. Diagramas de Sequência
+## 6. Diagramas UML (UCD, SSD & SD)
 
-### 6.1. Diagrama de Sequência de Sistema (SSD)
+### 6.1. Diagrama de Caso de Uso Dedicado (UCD)
+Ficheiro PlantUML: [`puml/ucd_us1.puml`](puml/ucd_us1.puml)
+
+![UCD US1](svg/ucd_us1.svg)
+
+### 6.2. Diagrama de Sequência de Sistema (SSD)
 Ficheiro PlantUML: [`puml/ssd_us1_auth.puml`](puml/ssd_us1_auth.puml)
 
 ![SSD US1](svg/ssd_us1_auth.svg)
 
-### 6.2. Diagrama de Sequência de Realização (SD)
+### 6.3. Diagrama de Sequência de Realização (SD)
 Ficheiro PlantUML: [`puml/sd_us1_auth.puml`](puml/sd_us1_auth.puml)
 
 ![SD US1](svg/sd_us1_auth.svg)

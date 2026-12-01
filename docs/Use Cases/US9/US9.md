@@ -16,10 +16,22 @@ Como utilizador autenticado no **CineTrackReact**, pretendo filtrar os filmes de
 
 ---
 
-## 3. Diagrama de Sequência de Sistema (SSD)
+## 3. Diagramas UML (UCD, SSD & SD)
+
+### 3.1. Diagrama de Caso de Uso Dedicado (UCD)
+Ficheiro PlantUML: [`puml/ucd_us9.puml`](puml/ucd_us9.puml)
+
+![UCD US9](svg/ucd_us9.svg)
+
+### 3.2. Diagrama de Sequência de Sistema (SSD)
 Ficheiro PlantUML: [`puml/ssd_us9_filter_sort.puml`](puml/ssd_us9_filter_sort.puml)
 
 ![SSD US9](svg/ssd_us9_filter_sort.svg)
+
+### 3.3. Diagrama de Sequência de Realização (SD)
+Ficheiro PlantUML: [`puml/sd_us9_filter_sort.puml`](puml/sd_us9_filter_sort.puml)
+
+![SD US9](svg/sd_us9_filter_sort.svg)
 
 ---
 

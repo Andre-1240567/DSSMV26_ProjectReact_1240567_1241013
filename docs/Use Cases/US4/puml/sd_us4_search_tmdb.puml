@@ -1,0 +1,47 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+
+title US4 - Search Movies & Streaming Providers (SD - React Native MVC)
+
+actor "User" as User
+participant ":SearchScreen\n(View/Ctrl)" as SearchScreen
+participant ":MovieDetailsScreen\n(View/Ctrl)" as DetailScreen
+participant ":PreferencesContext\n(Ctrl)" as PrefCtx
+participant ":TmdbService\n(API)" as TmdbSvc
+participant ":TMDB REST API" as TMDB
+
+autonumber
+
+User -> SearchScreen : onChangeText(query)
+activate SearchScreen
+SearchScreen -> SearchScreen : debounce(400ms) & setIsLoading(true)
+SearchScreen -> TmdbSvc : searchMovies(query)
+activate TmdbSvc
+TmdbSvc -> TMDB : fetch("/3/search/movie?query=...")
+activate TMDB
+TMDB --> TmdbSvc : JSON response
+deactivate TMDB
+TmdbSvc --> SearchScreen : Movie[]
+deactivate TmdbSvc
+SearchScreen -> SearchScreen : setIsLoading(false)
+SearchScreen --> User : render FlatList(MovieCard[])
+deactivate SearchScreen
+
+User -> SearchScreen : tap MovieCard(movie.id)
+SearchScreen -> DetailScreen : navigation.navigate("MovieDetails", { movieId, title })
+activate DetailScreen
+DetailScreen -> PrefCtx : read preferences.defaultRegion ("PT")
+DetailScreen -> TmdbSvc : getWatchProviders(movieId, region)
+activate TmdbSvc
+TmdbSvc -> TMDB : fetch("/3/movie/{id}/watch/providers")
+activate TMDB
+TMDB --> TmdbSvc : WatchProvidersDto
+deactivate TMDB
+TmdbSvc --> DetailScreen : WatchProvider[]
+deactivate TmdbSvc
+DetailScreen --> User : render synopsis, poster & ProviderBadge[]
+deactivate DetailScreen
+@enduml

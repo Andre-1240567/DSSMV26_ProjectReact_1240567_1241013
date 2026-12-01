@@ -18,10 +18,22 @@ Como utilizador indeciso sobre que filme ver, pretendo agitar fisicamente o smar
 
 ---
 
-## 3. Diagrama de Sequência de Sistema (SSD)
+## 3. Diagramas UML (UCD, SSD & SD)
+
+### 3.1. Diagrama de Caso de Uso Dedicado (UCD)
+Ficheiro PlantUML: [`puml/ucd_us6.puml`](puml/ucd_us6.puml)
+
+![UCD US6](svg/ucd_us6.svg)
+
+### 3.2. Diagrama de Sequência de Sistema (SSD)
 Ficheiro PlantUML: [`puml/ssd_us6_shake_suggest.puml`](puml/ssd_us6_shake_suggest.puml)
 
 ![SSD US6](svg/ssd_us6_shake_suggest.svg)
+
+### 3.3. Diagrama de Sequência de Realização (SD)
+Ficheiro PlantUML: [`puml/sd_us6_shake_suggest.puml`](puml/sd_us6_shake_suggest.puml)
+
+![SD US6](svg/sd_us6_shake_suggest.svg)
 
 ---
 

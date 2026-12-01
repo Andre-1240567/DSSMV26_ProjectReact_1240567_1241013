@@ -17,10 +17,22 @@ Como utilizador do **CineTrackReact**, pretendo pesquisar filmes pelo título at
 
 ---
 
-## 3. Diagrama de Sequência de Sistema (SSD)
+## 3. Diagramas UML (UCD, SSD & SD)
+
+### 3.1. Diagrama de Caso de Uso Dedicado (UCD)
+Ficheiro PlantUML: [`puml/ucd_us4.puml`](puml/ucd_us4.puml)
+
+![UCD US4](svg/ucd_us4.svg)
+
+### 3.2. Diagrama de Sequência de Sistema (SSD)
 Ficheiro PlantUML: [`puml/ssd_us4_search_tmdb.puml`](puml/ssd_us4_search_tmdb.puml)
 
 ![SSD US4](svg/ssd_us4_search_tmdb.svg)
+
+### 3.3. Diagrama de Sequência de Realização (SD)
+Ficheiro PlantUML: [`puml/sd_us4_search_tmdb.puml`](puml/sd_us4_search_tmdb.puml)
+
+![SD US4](svg/sd_us4_search_tmdb.svg)
 
 ---
 

@@ -1,0 +1,42 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+
+skinparam actor {
+    BackgroundColor #FFFFFF
+    BorderColor #1A237E
+}
+
+skinparam usecase {
+    BackgroundColor #FFFFFF
+    BorderColor #1A237E
+    ArrowColor #283593
+}
+
+left to right direction
+
+actor "User" as User
+actor "expo-location (GPS)" as GPS <<Hardware>>
+actor "Foursquare Places API" as FSQ <<REST API>>
+actor "External Map App (Linking)" as Maps <<External>>
+
+rectangle "CineTrackReact - US5: Locate Nearby Cinemas" {
+    usecase "UC05a: Request Location Permission" as UC_Perm
+    usecase "UC05b: Search Nearby Cinemas" as UC_Search
+    usecase "UC05c: View Interactive Map & Split List" as UC_Map
+    usecase "UC05d: Launch Turn-by-Turn Directions" as UC_Nav
+}
+
+User --> UC_Search
+UC_Search ..> UC_Perm : <<include>>
+UC_Search ..> UC_Map : <<include>>
+UC_Map <.. UC_Nav : <<extend>>
+
+UC_Perm ..> GPS : requestForegroundPermissionsAsync
+UC_Search ..> GPS : getCurrentPositionAsync
+UC_Search ..> FSQ : GET /places/search (categories=10024)
+UC_Nav ..> Maps : Linking.openURL("geo:...")
+@enduml

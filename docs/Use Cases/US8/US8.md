@@ -22,10 +22,22 @@ Como utilizador do **CineTrackReact**, pretendo configurar e persistir localment
 
 ---
 
-## 3. Diagrama de Sequência de Sistema (SSD)
+## 3. Diagramas UML (UCD, SSD & SD)
+
+### 3.1. Diagrama de Caso de Uso Dedicado (UCD)
+Ficheiro PlantUML: [`puml/ucd_us8.puml`](puml/ucd_us8.puml)
+
+![UCD US8](svg/ucd_us8.svg)
+
+### 3.2. Diagrama de Sequência de Sistema (SSD)
 Ficheiro PlantUML: [`puml/ssd_us8_preferences.puml`](puml/ssd_us8_preferences.puml)
 
 ![SSD US8](svg/ssd_us8_preferences.svg)
+
+### 3.3. Diagrama de Sequência de Realização (SD)
+Ficheiro PlantUML: [`puml/sd_us8_preferences.puml`](puml/sd_us8_preferences.puml)
+
+![SD US8](svg/sd_us8_preferences.svg)
 
 ---
 

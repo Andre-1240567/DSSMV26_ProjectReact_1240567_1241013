@@ -1,0 +1,39 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+
+skinparam actor {
+    BackgroundColor #FFFFFF
+    BorderColor #1A237E
+}
+
+skinparam usecase {
+    BackgroundColor #FFFFFF
+    BorderColor #1A237E
+    ArrowColor #283593
+}
+
+left to right direction
+
+actor "User" as User
+actor "The Movie Database (TMDB)" as TMDB <<REST API>>
+
+rectangle "CineTrackReact - US4: Search Movies & Streaming Providers" {
+    usecase "UC04a: Search Movies by Title" as UC_Search
+    usecase "UC04b: View Movie Details & Synopsis" as UC_Details
+    usecase "UC04c: View Regional Streaming Providers" as UC_Providers
+    usecase "Debounce Input (400ms)" as UC_Debounce
+}
+
+User --> UC_Search
+UC_Search ..> UC_Debounce : <<include>>
+UC_Search <.. UC_Details : <<extend>>
+UC_Details ..> UC_Providers : <<include>>
+
+UC_Search ..> TMDB : GET /3/search/movie
+UC_Details ..> TMDB : GET /3/movie/{id}
+UC_Providers ..> TMDB : GET /3/movie/{id}/watch/providers
+@enduml
