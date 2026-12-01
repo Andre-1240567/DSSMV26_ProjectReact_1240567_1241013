@@ -10,6 +10,7 @@ import { LoginScreen } from '../screens/LoginScreen';
 import { RegisterScreen } from '../screens/RegisterScreen';
 import { ListsScreen } from '../screens/ListsScreen';
 import { ListDetailsScreen } from '../screens/ListDetailsScreen';
+import { ProfileScreen } from '../screens/ProfileScreen';
 import { PlaceholderScreen } from '../screens/PlaceholderScreen';
 import { AuthStackParamList, MainTabParamList, RootStackParamList } from '../types';
 
@@ -44,15 +45,6 @@ function CinemasPlaceholder() {
   );
 }
 
-function ProfilePlaceholder() {
-  return (
-    <PlaceholderScreen
-      title="Perfil e Preferências"
-      subtitle="US7 & US8 — Estatísticas da conta, preferências locais e logout."
-    />
-  );
-}
-
 function MainTabs() {
   const theme = Colors.dark;
 
@@ -80,7 +72,7 @@ function MainTabs() {
       <Tab.Screen name="ListsTab" component={ListsScreen} options={{ title: 'Listas' }} />
       <Tab.Screen name="SearchTab" component={SearchPlaceholder} options={{ title: 'Pesquisar' }} />
       <Tab.Screen name="CinemasTab" component={CinemasPlaceholder} options={{ title: 'Cinemas' }} />
-      <Tab.Screen name="ProfileTab" component={ProfilePlaceholder} options={{ title: 'Perfil' }} />
+      <Tab.Screen name="ProfileTab" component={ProfileScreen} options={{ title: 'Perfil' }} />
     </Tab.Navigator>
   );
 }

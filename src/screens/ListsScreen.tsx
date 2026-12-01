@@ -23,7 +23,7 @@ import { MovieList, RootStackParamList } from '../types';
  * Authenticated Movie Lists Dashboard (US2 - View + Screen Controller).
  */
 export function ListsScreen() {
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const theme = Colors.dark;
 
@@ -95,13 +95,6 @@ export function ListsScreen() {
     });
   };
 
-  const handleQuickLogout = () => {
-    Alert.alert('Terminar Sessão', 'Deseja sair da sua conta CineTrack?', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Sair', style: 'destructive', onPress: () => void signOut() },
-    ]);
-  };
-
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
       <View style={styles.header}>
@@ -112,14 +105,6 @@ export function ListsScreen() {
             Olá, {user?.name || user?.email}
           </Text>
         </View>
-
-        <Pressable
-          onPress={handleQuickLogout}
-          style={[styles.logoutChip, { backgroundColor: theme.surfaceVariant, borderColor: theme.border }]}
-          accessibilityLabel="Terminar sessão"
-        >
-          <Ionicons name="log-out-outline" size={18} color={theme.textSecondary} />
-        </Pressable>
       </View>
 
       {errorMessage ? (
@@ -201,14 +186,6 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 13,
     marginTop: 2,
-  },
-  logoutChip: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   errorBanner: {
     marginHorizontal: Spacing.lg,
