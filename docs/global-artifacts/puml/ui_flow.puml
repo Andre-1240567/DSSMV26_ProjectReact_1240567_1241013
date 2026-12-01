@@ -1,0 +1,101 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+
+skinparam state {
+    BackgroundColor #FFFFFF
+    BorderColor #2C3E50
+    BorderThickness 1.5
+    ArrowColor #2C3E50
+    HeaderBackgroundColor #ECEFF1
+}
+
+[*] --> AuthGate
+
+state AuthGate <<choice>>
+note right of AuthGate: AuthContext listens to Firebase onAuthStateChanged()
+
+AuthGate --> AuthStack : [user == null]
+AuthGate --> MainStack : [user != null]
+
+state "AuthStack (NativeStack)" as AuthStack {
+    state LoginScreen {
+        [*] --> DisplayLoginForm
+        DisplayLoginForm --> Authenticate : Submit credentials
+        Authenticate --> DisplayLoginForm : [Validation / Auth error]
+    }
+
+    state RegisterScreen {
+        [*] --> DisplayRegisterForm
+        DisplayRegisterForm --> CreateAccount : Submit sign up
+        CreateAccount --> DisplayRegisterForm : [Error: weak password / email in use]
+    }
+
+    LoginScreen --> RegisterScreen : "Create Account"
+    RegisterScreen --> LoginScreen : "Back to Login"
+}
+
+AuthStack --> MainStack : [Auth Success -> AuthContext updates user]
+
+state "MainStack (NativeStack)" as MainStack {
+    state "MainTabs (BottomTabNavigator)" as MainTabs {
+        state ListsScreen {
+            [*] --> ViewLists
+            ViewLists --> CreateListModal : Tap "+" FAB
+            ViewLists --> ShakeSuggestionModal : Shake Gesture (useShakeDetector)
+        }
+
+        state SearchScreen {
+            [*] --> SearchInput
+            SearchInput --> QueryTMDB : Debounced search (400ms)
+        }
+
+        state CinemasScreen {
+            [*] --> CheckGPSPermission
+            CheckGPSPermission --> FetchFoursquare : Coords acquired
+            FetchFoursquare --> SplitMapAndList : Toggle (Both / Map / List)
+        }
+
+        state ProfileScreen {
+            [*] --> DisplayAccountStats
+            DisplayAccountStats --> EditPreferences : AsyncStorage save
+            DisplayAccountStats --> LogoutConfirm : Tap "Log Out"
+        }
+    }
+
+    state ListDetailsScreen {
+        [*] --> LoadSavedMovies
+        LoadSavedMovies --> FilterAndSort : WatchStatus chips / Sort modal
+        LoadSavedMovies --> RateMovieModal : Submit score (1.0 - 5.0)
+    }
+
+    state MovieDetailsScreen {
+        [*] --> LoadTMDBDetails
+        LoadTMDBDetails --> ViewProviders : Streaming icons (PT)
+        LoadTMDBDetails --> AddToListModal : Save to Firestore list
+        LoadTMDBDetails --> RateMovieModal : Firestore + TMDB Guest Rating
+    }
+
+    ListsScreen --> ListDetailsScreen : Select list
+    SearchScreen --> MovieDetailsScreen : Select movie
+    ListDetailsScreen --> MovieDetailsScreen : Tap movie details
+    ShakeSuggestionModal --> MovieDetailsScreen : "View Details"
+}
+
+MainTabs --> AuthStack : [signOut() -> AuthContext sets user = null]
+
+state "External Native Integrations" as ExternalApps {
+    state YouTubeLinking : Linking.openURL("vnd.youtube:..." / web fallback)
+    state MapsLinking : Linking.openURL("geo:lat,lng?q=..." / web fallback)
+    state NativeShareSheet : Share.share({ message })
+}
+
+MovieDetailsScreen --> YouTubeLinking : "Watch Trailer" (US10)
+CinemasScreen --> MapsLinking : "Directions" (US5)
+MovieDetailsScreen --> NativeShareSheet : "Share Movie" (US11)
+ListDetailsScreen --> NativeShareSheet : "Share Movie" (US11)
+ShakeSuggestionModal --> NativeShareSheet : "Share Movie" (US11)
+
+@enduml

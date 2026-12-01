@@ -1,0 +1,39 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+
+title US11 - Share Movie Card Externally (SSD - React Native Share API)
+
+actor "User" as User
+participant ":CineTrackReact\n(Screen / Modal)" as Screen
+participant ":MovieShareFormatter\n(Pure TS Model)" as Formatter
+participant ":React Native Share API\n(Native OS Sheet)" as ShareAPI
+
+autonumber
+
+User -> Screen : tap "Partilhar" icon (Details / List / Shake Modal)
+activate Screen
+
+Screen -> Formatter : formatMovieOrSavedMovie(movie)
+activate Formatter
+Formatter -> Formatter : compose title, rating, truncated overview & TMDB link
+Formatter --> Screen : formattedMessage : string
+deactivate Formatter
+
+Screen -> ShareAPI : Share.share({ title, message: formattedMessage })
+activate ShareAPI
+ShareAPI --> User : display native OS Share Sheet (WhatsApp, Email, SMS...)
+
+alt [User selects app and sends]
+    User -> ShareAPI : send message
+    ShareAPI --> Screen : { action: Share.sharedAction }
+else [User dismisses sheet]
+    User -> ShareAPI : cancel / back
+    ShareAPI --> Screen : { action: Share.dismissedAction }
+end
+deactivate ShareAPI
+Screen --> User : resume current screen cleanly
+deactivate Screen
+@enduml

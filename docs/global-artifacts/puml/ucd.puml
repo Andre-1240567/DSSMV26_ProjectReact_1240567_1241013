@@ -1,0 +1,93 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+
+skinparam actor {
+    BackgroundColor #FFFFFF
+    BorderColor #1A237E
+}
+
+skinparam usecase {
+    BackgroundColor #FFFFFF
+    BorderColor #1A237E
+    ArrowColor #283593
+}
+
+left to right direction
+
+' Primary and Secondary Actors
+actor "User" as User
+
+actor "Firebase\n(Auth & Firestore)" as Firebase <<BaaS>>
+actor "TMDB API" as TMDB <<REST API>>
+actor "Foursquare Places API" as FSQ <<REST API>>
+actor "Expo Sensors & Location\n(GPS, Accelerometer, Haptics)" as Sensors <<Hardware>>
+actor "External Applications\n(YouTube, Maps & Share Sheet)" as ExtApps <<External System>>
+
+rectangle "CineTrackReact - Mobile System (ProjectReact)" {
+
+    package "Module 1: Identity and Session" {
+        usecase "UC01: Register & Sign In User" as UC01
+        usecase "UC07: View Profile and Sign Out" as UC07
+    }
+
+    package "Module 2: Discovery and Multimedia" {
+        usecase "UC04: Search Movies & Streaming Providers" as UC04
+        usecase "UC06: Recommend Movie by Shake" as UC06
+        usecase "UC10: Play Official Trailer" as UC10
+    }
+
+    package "Module 3: Personal Lists, Ratings & Social" {
+        usecase "UC02: Create & Manage Custom Lists" as UC02
+        usecase "UC03: Add Movie & Submit Rating (1.0 - 5.0)" as UC03
+        usecase "UC09: Filter and Sort Local Collection" as UC09
+        usecase "UC11: Share Movie Card" as UC11
+    }
+
+    package "Module 4: Geolocation & Preferences" {
+        usecase "UC05: Locate Nearby Cinemas & View Map" as UC05
+        usecase "UC08: Configure Local Preferences" as UC08
+    }
+}
+
+' User Relationships
+User --> UC01
+User --> UC02
+User --> UC03
+User --> UC04
+User --> UC05
+User --> UC06
+User --> UC07
+User --> UC08
+User --> UC09
+User --> UC10
+User --> UC11
+
+' Relationships (include / extend)
+UC04 <.. UC10 : <<extend>>
+UC02 <.. UC03 : <<extend>>
+UC03 <.. UC09 : <<extend>>
+
+' Cloud and External Integrations
+UC01 ..> Firebase : authenticates & creates profile
+UC07 ..> Firebase : terminates session & counts lists
+UC02 ..> Firebase : CRUD custom lists (Firestore)
+UC03 ..> Firebase : persists saved movies & ratings
+
+UC04 ..> TMDB : queries movies & watch providers
+UC03 ..> TMDB : submits/deletes guest rating
+UC06 ..> TMDB : prefetches top-rated movies (Discover)
+UC10 ..> TMDB : fetches YouTube trailer key
+
+UC05 ..> FSQ : queries nearby cinemas (cat 10024)
+UC05 ..> Sensors : reads GPS coordinates (expo-location)
+UC06 ..> Sensors : monitors accelerometer & triggers haptics
+
+UC10 ..> ExtApps : opens YouTube / browser via Linking
+UC05 ..> ExtApps : opens turn-by-turn Maps via Linking
+UC11 ..> ExtApps : invokes native Share.share() sheet
+
+@enduml

@@ -1,0 +1,49 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+
+title US4 - Search Movies & Streaming Providers (SSD - React Native)
+
+actor "User" as User
+participant ":SearchScreen\n(CineTrackReact)" as Search
+participant ":MovieDetailsScreen\n(CineTrackReact)" as Detail
+participant ":TMDB REST API" as TMDB
+
+autonumber
+
+User -> Search : typeSearchQuery(query)
+activate Search
+Search -> Search : debounce(400ms) & validateNonEmpty(query)
+
+alt [Empty query]
+    Search --> User : show prompt ("Introduza o nome de um filme")
+else [Valid query]
+    Search -> TMDB : GET /3/search/movie?query=...
+    activate TMDB
+    alt [Results returned]
+        TMDB --> Search : 200 OK (MovieDto[])
+        Search --> User : render FlatList with posters & ratings
+    else [Network Error]
+        TMDB --> Search : Error / Timeout
+        Search --> User : show retry banner (no crash)
+    end
+    deactivate TMDB
+end
+deactivate Search
+
+User -> Detail : tapMovie(tmdbId)
+activate Detail
+Detail -> TMDB : GET /3/movie/{id}/watch/providers
+activate TMDB
+TMDB --> Detail : 200 OK (results[region])
+deactivate TMDB
+
+alt [Providers exist for region (e.g. PT)]
+    Detail --> User : display streaming logos (flatrate/rent/buy)
+else [No providers in region]
+    Detail --> User : display "Sem plataformas disponíveis na região"
+end
+deactivate Detail
+@enduml

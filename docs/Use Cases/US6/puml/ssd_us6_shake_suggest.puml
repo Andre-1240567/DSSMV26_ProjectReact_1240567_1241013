@@ -1,0 +1,44 @@
+@startuml
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+
+title US6 - Shake to Suggest Random Movie (SSD - React Native + Expo Sensors)
+
+actor "User" as User
+participant ":expo-sensors\n(Accelerometer)" as Sensor
+participant ":useShakeDetector\n(Hook Controller)" as Hook
+participant ":ListsScreen & Modal\n(CineTrackReact)" as Screen
+participant ":TMDB Discover API" as TMDB
+
+autonumber
+
+Screen -> TMDB : prefetch discoverMovies(prefs, page=1) [20 items]
+TMDB --> Screen : cachedMovies[]
+
+Screen -> Hook : focus gained -> Accelerometer.addListener()
+activate Hook
+
+User -> Sensor : physical shake gesture (>= 2 peaks > thresholdG)
+Sensor -> Hook : accelerometer data (x, y, z)
+Hook -> Hook : compute magnitude & verify multi-peak + 1200ms cooldown
+
+alt [Modal not open]
+    Hook -> Hook : Haptics.impactAsync(Medium)
+    Hook --> Screen : onShakeDetected()
+    activate Screen
+    Screen -> Screen : pop unseen random movie from cachedMovies[]
+    Screen --> User : display ShakeSuggestionModal (poster, title, overview)
+    opt [cachedMovies.length < 5]
+        Screen -> TMDB : background prefetch(page + 1)
+    end
+    deactivate Screen
+else [Modal already open]
+    Hook -> Hook : ignore duplicate trigger
+end
+
+User -> Screen : navigate away / app goes background
+Screen -> Hook : cleanup -> subscription.remove()
+deactivate Hook
+@enduml

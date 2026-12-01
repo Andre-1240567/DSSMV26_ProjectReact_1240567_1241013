@@ -1,0 +1,242 @@
+@startuml
+set namespaceSeparator none
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 11
+skinparam classFontSize 12
+skinparam classStereotypeFontSize 10
+skinparam packageFontSize 12
+skinparam classAttributeIconSize 0
+
+skinparam class {
+    BackgroundColor #FFFFFF
+    ArrowColor #1A237E
+    BorderColor #1A237E
+    BorderThickness 1.3
+    HeaderBackgroundColor #E8EAF6
+}
+
+skinparam enum {
+    BackgroundColor #FFFFFF
+    BorderColor #1A237E
+    BorderThickness 1.3
+    HeaderBackgroundColor #E8EAF6
+}
+
+skinparam package {
+    BackgroundColor #FAFAFC
+    BorderColor #283593
+    BorderThickness 1.5
+    FontColor #1A237E
+    FontStyle bold
+}
+
+package "src/models/errors (Pure TypeScript)" {
+    class InvalidDataError {
+        + name : string
+        + message : string
+        --
+        + constructor(message : string)
+    }
+
+    class InvalidRatingError {
+        + name : string
+        + message : string
+        --
+        + constructor(message : string)
+    }
+
+    Error <|-- InvalidDataError
+    Error <|-- InvalidRatingError
+}
+
+package "src/types & src/models (Domain Layer - Pure TypeScript)" {
+
+    enum WatchStatus {
+        PLAN_TO_WATCH
+        WATCHING
+        WATCHED
+        FAVORITE
+    }
+
+    enum SavedMovieSortOption {
+        TITLE_ASC
+        TITLE_DESC
+        RATING_DESC
+        RATING_ASC
+        YEAR_DESC
+        YEAR_ASC
+        DATE_ADDED_DESC
+    }
+
+    interface User {
+        + userId : string
+        + name : string
+        + email : string
+        + registrationDate : string
+    }
+
+    interface MovieList {
+        + listId : string
+        + name : string
+        + createdAt : string
+        + movieCount? : number
+    }
+
+    interface Rating {
+        + ratingId : string
+        + score : number
+        + comment : string
+        + createdAt : string
+    }
+
+    interface SavedMovie {
+        + internalId : string
+        + tmdbId : number
+        + title : string
+        + posterPath : string | null
+        + releaseYear : number
+        + overview : string
+        + status : WatchStatus
+        + rating? : Rating
+        + addedAt : string
+    }
+
+    interface Cinema {
+        + id : string
+        + name : string
+        + address : string
+        + latitude : number
+        + longitude : number
+        + distanceMeters? : number
+    }
+
+    interface WatchProvider {
+        + providerId : number
+        + name : string
+        + logoPath : string
+        + accessType : "flatrate" | "rent" | "buy"
+    }
+
+    interface UserPreferences {
+        + cinemaRadiusKm : number
+        + defaultRegion : string
+        + minRating : number
+        + minReleaseYear : number
+        + streamingProviders : string[]
+        + shakeThreshold : number
+        + darkTheme : boolean
+    }
+
+    class UserMovieStats <<utility>> {
+        + {static} calculate(movies : SavedMovie[]) : MovieStatsSummary
+    }
+
+    class SavedMovieFilterSorter <<utility>> {
+        + {static} filter(movies : SavedMovie[], status : WatchStatus | null, query : string) : SavedMovie[]
+        + {static} sort(movies : SavedMovie[], option : SavedMovieSortOption) : SavedMovie[]
+        + {static} filterAndSort(movies : SavedMovie[], status : WatchStatus | null, query : string, option : SavedMovieSortOption) : SavedMovie[]
+    }
+
+    class MovieShareFormatter <<utility>> {
+        + {static} formatSavedMovie(movie : SavedMovie) : string
+        + {static} formatMovie(title : string, releaseYear : number, overview : string, tmdbId : number) : string
+    }
+
+    class DomainValidator <<utility>> {
+        + {static} validateEmail(email : string) : void
+        + {static} validatePassword(password : string) : void
+        + {static} validateListName(name : string) : string
+        + {static} validateRatingScore(score : number) : number
+        + {static} validatePreferences(prefs : UserPreferences) : UserPreferences
+    }
+}
+
+package "src/api (Infrastructure & Network Services)" {
+    class AuthService {
+        + login(email : string, password : string) : Promise<User>
+        + register(name : string, email : string, password : string) : Promise<User>
+        + logout() : Promise<void>
+    }
+
+    class FirestoreService {
+        + subscribeToUserLists(userId : string, cb : Callback) : Unsubscribe
+        + createList(userId : string, name : string) : Promise<MovieList>
+        + deleteList(userId : string, listId : string) : Promise<void>
+        + subscribeToListMovies(userId : string, listId : string, cb : Callback) : Unsubscribe
+        + addMovieToList(userId : string, listId : string, movie : SavedMovie) : Promise<void>
+        + updateMovieRating(userId : string, listId : string, movieId : string, rating : Rating) : Promise<void>
+        + removeMovieFromList(userId : string, listId : string, movieId : string) : Promise<void>
+    }
+
+    class TmdbService {
+        + searchMovies(query : string) : Promise<Movie[]>
+        + getWatchProviders(tmdbId : number, region : string) : Promise<WatchProvider[]>
+        + getOfficialTrailerKey(tmdbId : number) : Promise<string | null>
+        + discoverMovies(prefs : UserPreferences, page : number) : Promise<Movie[]>
+        + submitGuestRating(tmdbId : number, score : number) : Promise<void>
+        + deleteGuestRating(tmdbId : number) : Promise<void>
+    }
+
+    class FoursquareService {
+        + searchNearbyCinemas(lat : number, lon : number, radiusMeters : number) : Promise<Cinema[]>
+    }
+
+    class PreferencesStorage {
+        + loadPreferences() : Promise<UserPreferences>
+        + savePreferences(prefs : UserPreferences) : Promise<void>
+    }
+}
+
+package "src/contexts & src/hooks (Controllers)" {
+    class AuthContext {
+        + user : User | null
+        + isLoading : boolean
+        + signIn(email, password) : Promise<void>
+        + signUp(name, email, password) : Promise<void>
+        + signOut() : Promise<void>
+    }
+
+    class PreferencesContext {
+        + preferences : UserPreferences
+        + updatePreferences(prefs : UserPreferences) : Promise<void>
+    }
+
+    class useLocation <<hook>> {
+        + coords : Coordinates | null
+        + error : string | null
+        + refreshLocation() : Promise<void>
+    }
+
+    class useShakeDetector <<hook>> {
+        + enabled : boolean
+        + thresholdG : number
+        + onShake : () => void
+    }
+}
+
+' Relationships
+User "1" *-- "0..*" MovieList : owns >
+User "1" *-- "1" UserPreferences : configures >
+MovieList "1" o-- "0..*" SavedMovie : contains >
+SavedMovie "1" *-- "0..1" Rating : rated by >
+SavedMovie --> "1" WatchStatus : status >
+SavedMovie "0..*" ..> "0..*" WatchProvider : available on >
+
+SavedMovieFilterSorter ..> SavedMovie : filters & sorts
+SavedMovieFilterSorter ..> SavedMovieSortOption : uses
+MovieShareFormatter ..> SavedMovie : formats
+UserMovieStats ..> SavedMovie : computes stats
+
+DomainValidator ..> InvalidDataError : <<throws>>
+DomainValidator ..> InvalidRatingError : <<throws>>
+
+AuthContext --> AuthService
+PreferencesContext --> PreferencesStorage
+AuthService ..> DomainValidator
+FirestoreService ..> DomainValidator
+TmdbService ..> UserPreferences
+FoursquareService ..> Cinema
+
+@enduml
