@@ -9,6 +9,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { LoginScreen } from '../screens/LoginScreen';
 import { RegisterScreen } from '../screens/RegisterScreen';
 import { ListsScreen } from '../screens/ListsScreen';
+import { ListDetailsScreen } from '../screens/ListDetailsScreen';
 import { PlaceholderScreen } from '../screens/PlaceholderScreen';
 import { AuthStackParamList, MainTabParamList, RootStackParamList } from '../types';
 
@@ -85,9 +86,26 @@ function MainTabs() {
 }
 
 function MainNavigator() {
+  const theme = Colors.dark;
+
   return (
-    <MainStack.Navigator screenOptions={{ headerShown: false }}>
-      <MainStack.Screen name="MainTabs" component={MainTabs} />
+    <MainStack.Navigator
+      screenOptions={{
+        headerStyle: { backgroundColor: theme.surface },
+        headerTintColor: theme.textPrimary,
+        contentStyle: { backgroundColor: theme.background },
+      }}
+    >
+      <MainStack.Screen
+        name="MainTabs"
+        component={MainTabs}
+        options={{ headerShown: false }}
+      />
+      <MainStack.Screen
+        name="ListDetails"
+        component={ListDetailsScreen}
+        options={({ route }) => ({ title: route.params.listName })}
+      />
     </MainStack.Navigator>
   );
 }
