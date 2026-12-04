@@ -8,10 +8,11 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Colors, Spacing } from '../constants/theme';
+import { Spacing } from '../constants/theme';
 import { InvalidDataError } from '../models/errors';
 import { FormInput } from './FormInput';
 import { PrimaryButton } from './PrimaryButton';
+import { useAppTheme } from '../contexts/PreferencesContext';
 
 interface CreateListModalProps {
   visible: boolean;
@@ -23,7 +24,7 @@ interface CreateListModalProps {
  * Modal dialog for creating a new MovieList (View Layer - US2).
  */
 export function CreateListModal({ visible, onClose, onCreate }: CreateListModalProps) {
-  const theme = Colors.dark;
+  const theme = useAppTheme();
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);

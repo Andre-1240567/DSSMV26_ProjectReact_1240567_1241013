@@ -1,7 +1,8 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Colors, Spacing } from '../constants/theme';
+import { Spacing } from '../constants/theme';
+import { useAppTheme } from '../contexts/PreferencesContext';
 
 interface PlaceholderScreenProps {
   title: string;
@@ -12,7 +13,7 @@ interface PlaceholderScreenProps {
  * Shared placeholder screen for upcoming User Story tabs.
  */
 export function PlaceholderScreen({ title, subtitle }: PlaceholderScreenProps) {
-  const theme = Colors.dark;
+  const theme = useAppTheme();
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>

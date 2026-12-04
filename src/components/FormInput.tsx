@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
-import { Colors, Spacing } from '../constants/theme';
+import { Spacing } from '../constants/theme';
+import { useAppTheme } from '../contexts/PreferencesContext';
 
 interface FormInputProps extends TextInputProps {
   label: string;
@@ -11,7 +12,7 @@ interface FormInputProps extends TextInputProps {
  * Reusable cinema-themed form input component (View Layer).
  */
 export function FormInput({ label, error, style, ...rest }: FormInputProps) {
-  const theme = Colors.dark;
+  const theme = useAppTheme();
 
   return (
     <View style={styles.container}>

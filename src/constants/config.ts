@@ -27,5 +27,6 @@ export const Config = {
     watchlist: '@cinetrack_watchlist',
     theme: '@cinetrack_theme',
     searchHistory: '@cinetrack_search_history',
+    preferences: '@cinetrack_preferences',
   },
 };

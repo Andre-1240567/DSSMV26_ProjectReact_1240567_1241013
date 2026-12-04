@@ -1,6 +1,6 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
-import { Colors } from '../constants/theme';
+import { useAppTheme } from '../contexts/PreferencesContext';
 
 interface PrimaryButtonProps {
   title: string;
@@ -20,9 +20,10 @@ export function PrimaryButton({
   disabled = false,
   variant = 'primary',
 }: PrimaryButtonProps) {
-  const theme = Colors.dark;
+  const theme = useAppTheme();
   const isDisabled = disabled || loading;
   const backgroundColor = variant === 'primary' ? theme.primary : theme.surfaceVariant;
+  const foregroundColor = variant === 'primary' ? theme.onPrimary : theme.textPrimary;
 
   return (
     <Pressable
@@ -37,9 +38,9 @@ export function PrimaryButton({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={theme.textPrimary} />
+        <ActivityIndicator color={foregroundColor} />
       ) : (
-        <Text style={[styles.label, { color: theme.textPrimary }]}>{title}</Text>
+        <Text style={[styles.label, { color: foregroundColor }]}>{title}</Text>
       )}
     </Pressable>
   );

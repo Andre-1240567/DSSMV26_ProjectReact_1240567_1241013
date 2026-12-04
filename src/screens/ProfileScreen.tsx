@@ -11,11 +11,15 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { FirestoreService } from '../api/firestoreService';
+import { PreferencesModal } from '../components/PreferencesModal';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { StatCard } from '../components/StatCard';
-import { Colors, Spacing } from '../constants/theme';
+import { Spacing } from '../constants/theme';
 import { useAuth } from '../contexts/AuthContext';
 import { UserMovieStats, UserMovieStatsSummary } from '../models/UserMovieStats';
+import { STREAMING_PROVIDER_OPTIONS } from '../constants/preferences';
+import { useAppTheme, usePreferences } from '../contexts/PreferencesContext';
+import { UserPreferencesModel } from '../models/UserPreferencesModel';
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -35,12 +39,23 @@ function formatRegistrationDate(isoDate?: string): string {
   });
 }
 
+const SENSITIVITY_LABELS = { HIGH: 'Alta', NORMAL: 'Normal', LOW: 'Baixa' } as const;
+
+function formatProviders(ids: string[]): string {
+  if (ids.length === 0) return 'Nenhuma';
+  return ids
+    .map((id) => STREAMING_PROVIDER_OPTIONS.find((option) => option.id === id)?.name ?? `#${id}`)
+    .join(', ');
+}
+
 /**
  * User Profile & Logout Screen (US7 - View + Screen Controller).
  */
 export function ProfileScreen() {
   const { user, signOut } = useAuth();
-  const theme = Colors.dark;
+  const theme = useAppTheme();
+  const { preferences } = usePreferences();
+  const [isPreferencesVisible, setIsPreferencesVisible] = useState(false);
 
   const [listsCount, setListsCount] = useState(0);
   const [stats, setStats] = useState<UserMovieStatsSummary>(() => UserMovieStats.calculate([]));
@@ -121,7 +136,7 @@ export function ProfileScreen() {
 
         <View style={[styles.profileCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={[styles.avatar, { backgroundColor: theme.primary }]}>
-            <Text style={[styles.avatarText, { color: theme.textPrimary }]}>
+            <Text style={[styles.avatarText, { color: theme.onPrimary }]}>
               {getInitials(displayName)}
             </Text>
           </View>
@@ -185,6 +200,38 @@ export function ProfileScreen() {
           />
         </View>
 
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Preferências</Text>
+        </View>
+
+        <View style={[styles.preferencesCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          {[
+            ['Tema', preferences.darkTheme ? 'Escuro' : 'Claro'],
+            ['Região de streaming', preferences.defaultRegion],
+            ['Plataformas', formatProviders(preferences.streamingProviders)],
+            ['Nota mínima', preferences.minRating.toFixed(1)],
+            ['Ano mínimo', preferences.minReleaseYear === 0 ? 'Todos' : String(preferences.minReleaseYear)],
+            [
+              'Sensibilidade ao agitar',
+              SENSITIVITY_LABELS[UserPreferencesModel.sensitivityFromThreshold(preferences.shakeThreshold)],
+            ],
+            ['Raio de cinemas', `${preferences.cinemaRadiusKm} km`],
+          ].map(([label, value]) => (
+            <View key={label} style={styles.preferenceRow}>
+              <Text style={[styles.metaLabel, { color: theme.textSecondary }]}>{label}</Text>
+              <Text style={[styles.preferenceValue, { color: theme.textPrimary }]} numberOfLines={2}>
+                {value}
+              </Text>
+            </View>
+          ))}
+
+          <PrimaryButton
+            title="Editar Preferências"
+            variant="secondary"
+            onPress={() => setIsPreferencesVisible(true)}
+          />
+        </View>
+
         <View style={styles.logoutSection}>
           <PrimaryButton
             title="Terminar Sessão"
@@ -193,6 +240,11 @@ export function ProfileScreen() {
           />
         </View>
       </ScrollView>
+
+      <PreferencesModal
+        visible={isPreferencesVisible}
+        onClose={() => setIsPreferencesVisible(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -280,6 +332,25 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 12,
     marginBottom: Spacing.xl,
+  },
+  preferencesCard: {
+    padding: Spacing.md,
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 10,
+    marginBottom: Spacing.xl,
+  },
+  preferenceRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  preferenceValue: {
+    flex: 1,
+    textAlign: 'right',
+    fontSize: 13,
+    fontWeight: '600',
   },
   logoutSection: {
     marginTop: Spacing.xs,

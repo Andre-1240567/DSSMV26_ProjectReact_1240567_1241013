@@ -2,8 +2,9 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Colors, Spacing } from '../constants/theme';
+import { Spacing } from '../constants/theme';
 import { RootStackParamList } from '../types';
+import { useAppTheme } from '../contexts/PreferencesContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ListDetails'>;
 
@@ -12,7 +13,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ListDetails'>;
  */
 export function ListDetailsScreen({ route }: Props) {
   const { listId, listName } = route.params;
-  const theme = Colors.dark;
+  const theme = useAppTheme();
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['bottom']}>
