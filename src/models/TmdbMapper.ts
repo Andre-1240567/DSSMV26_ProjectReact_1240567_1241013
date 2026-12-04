@@ -46,12 +46,32 @@ export interface TmdbWatchProvidersResponseDto {
   results: Record<string, TmdbRegionProvidersDto | undefined>;
 }
 
+export interface TmdbVideoDto {
+  key: string;
+  site: string;
+  type: string;
+  official?: boolean;
+  iso_639_1?: string | null;
+  published_at?: string;
+  name?: string;
+}
+
+export interface TmdbVideosResponseDto {
+  id: number;
+  results: TmdbVideoDto[];
+}
+
 export interface MoviePage {
   movies: Movie[];
   page: number;
   totalPages: number;
   totalResults: number;
 }
+
+/** Video types accepted as a trailer, best first. Clips, featurettes, etc. are ignored. */
+const TRAILER_TYPES = ['Trailer', 'Teaser'];
+/** Preferred audio/subtitle languages, best first (pt-PT app). */
+const TRAILER_LANGUAGES = ['pt', 'en'];
 
 const ACCESS_TYPES: ReadonlyArray<WatchProvider['accessType']> = ['flatrate', 'rent', 'buy'];
 
@@ -102,6 +122,37 @@ export class TmdbMapper {
           accessType,
         }))
     );
+  }
+
+  /**
+   * Picks the YouTube key of the best trailer (US10 AC02): YouTube only, Trailer before Teaser,
+   * official before unofficial, Portuguese before English, then the most recently published.
+   * Returns null when there is no suitable video.
+   */
+  static selectOfficialTrailerKey(videos: TmdbVideoDto[] | null | undefined): string | null {
+    const rank = (video: TmdbVideoDto): number[] => {
+      const languageIndex = TRAILER_LANGUAGES.indexOf(video.iso_639_1 ?? '');
+      return [
+        TRAILER_TYPES.indexOf(video.type),
+        video.official === true ? 0 : 1,
+        languageIndex === -1 ? TRAILER_LANGUAGES.length : languageIndex,
+        -(Date.parse(video.published_at ?? '') || 0),
+      ];
+    };
+    const compare = (a: number[], b: number[]) => {
+      for (let i = 0; i < a.length; i += 1) {
+        if (a[i] !== b[i]) return a[i] - b[i];
+      }
+      return 0;
+    };
+
+    const candidates = (videos ?? []).filter(
+      (video) => video.site === 'YouTube' && TRAILER_TYPES.includes(video.type) && video.key?.trim()
+    );
+    if (candidates.length === 0) {
+      return null;
+    }
+    return candidates.reduce((best, video) => (compare(rank(video), rank(best)) < 0 ? video : best)).key.trim();
   }
 
   /** Returns the 4-digit release year or null when the date is missing/malformed. */

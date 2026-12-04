@@ -1,5 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { isAbortError, TmdbService } from '../api/tmdbService';
@@ -7,6 +18,7 @@ import { ProviderBadge } from '../components/ProviderBadge';
 import { Spacing } from '../constants/theme';
 import { useAppTheme, usePreferences } from '../contexts/PreferencesContext';
 import { TmdbMapper } from '../models/TmdbMapper';
+import { buildYouTubeAppUrl, buildYouTubeWebUrl } from '../models/TrailerLinks';
 import { Movie, RootStackParamList, WatchProvider } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MovieDetails'>;
@@ -29,6 +41,24 @@ function formatRuntime(minutes?: number): string | null {
 }
 
 /**
+ * Opens the trailer in the native YouTube app, falling back to the browser (US10 AC03).
+ * canOpenURL may report false in Expo Go even with YouTube installed (Android 11+ package
+ * visibility); the https fallback still reaches the app through Android App Links / iOS Universal Links.
+ */
+async function openYouTubeTrailer(videoKey: string): Promise<void> {
+  const appUrl = buildYouTubeAppUrl(videoKey, Platform.OS);
+  try {
+    if (await Linking.canOpenURL(appUrl)) {
+      await Linking.openURL(appUrl);
+      return;
+    }
+  } catch {
+    // App not installed or scheme not handled: use the web fallback below.
+  }
+  await Linking.openURL(buildYouTubeWebUrl(videoKey));
+}
+
+/**
  * Movie metadata + streaming providers for the configured region (US4 - View + Controller).
  */
 export function MovieDetailsScreen({ route }: Props) {
@@ -46,6 +76,35 @@ export function MovieDetailsScreen({ route }: Props) {
   const [providersError, setProvidersError] = useState<string | null>(null);
 
   const [retryToken, setRetryToken] = useState(0);
+
+  /** undefined = not fetched yet, null = movie has no trailer. */
+  const [trailerKey, setTrailerKey] = useState<string | null | undefined>(undefined);
+  const [isOpeningTrailer, setIsOpeningTrailer] = useState(false);
+
+  useEffect(() => {
+    setTrailerKey(undefined);
+  }, [movieId]);
+
+  const handleWatchTrailer = async () => {
+    if (isOpeningTrailer) return;
+    setIsOpeningTrailer(true);
+    try {
+      let key = trailerKey;
+      if (key === undefined) {
+        key = await TmdbService.getOfficialTrailerKey(movieId);
+        setTrailerKey(key);
+      }
+      if (!key) {
+        Alert.alert('Trailer indisponível', 'Não existe nenhum trailer oficial disponível para este filme.');
+        return;
+      }
+      await openYouTubeTrailer(key);
+    } catch (err) {
+      Alert.alert('Erro', errorMessage(err, 'Não foi possível abrir o trailer.'));
+    } finally {
+      setIsOpeningTrailer(false);
+    }
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -179,6 +238,31 @@ export function MovieDetailsScreen({ route }: Props) {
           </View>
         ) : null}
 
+        <Pressable
+          onPress={() => void handleWatchTrailer()}
+          disabled={isOpeningTrailer || trailerKey === null}
+          accessibilityRole="button"
+          accessibilityLabel="Ver trailer no YouTube"
+          style={({ pressed }) => [
+            styles.trailerButton,
+            {
+              backgroundColor: theme.primary,
+              opacity: trailerKey === null ? 0.5 : pressed || isOpeningTrailer ? 0.8 : 1,
+            },
+          ]}
+        >
+          {isOpeningTrailer ? (
+            <ActivityIndicator color={theme.onPrimary} />
+          ) : (
+            <>
+              <Ionicons name="logo-youtube" size={20} color={theme.onPrimary} />
+              <Text style={[styles.trailerText, { color: theme.onPrimary }]}>
+                {trailerKey === null ? 'Sem trailer disponível' : 'Ver Trailer'}
+              </Text>
+            </>
+          )}
+        </Pressable>
+
         <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Sinopse</Text>
         <Text style={[styles.overview, { color: theme.textSecondary }]}>
           {movie.overview || 'Sinopse indisponível.'}
@@ -307,6 +391,19 @@ const styles = StyleSheet.create({
   genreText: {
     fontSize: 12,
     fontWeight: '600',
+  },
+  trailerButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 10,
+    paddingVertical: 13,
+    marginBottom: Spacing.lg,
+  },
+  trailerText: {
+    fontSize: 15,
+    fontWeight: '700',
   },
   sectionHeader: {
     flexDirection: 'row',

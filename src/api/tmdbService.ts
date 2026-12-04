@@ -4,6 +4,7 @@ import {
   TmdbMapper,
   TmdbMovieDto,
   TmdbPagedResponseDto,
+  TmdbVideosResponseDto,
   TmdbWatchProvidersResponseDto,
 } from '../models/TmdbMapper';
 import { Movie, WatchProvider } from '../types';
@@ -103,6 +104,19 @@ export const TmdbService = {
       }
     }
     return movie;
+  },
+
+  /**
+   * YouTube key of the movie's official trailer, or null when none exists (US10 AC01/AC02).
+   * Portuguese and English videos are both requested because many films have no pt trailer.
+   */
+  async getOfficialTrailerKey(movieId: number, signal?: AbortSignal): Promise<string | null> {
+    const dto = await request<TmdbVideosResponseDto>(
+      `/movie/${movieId}/videos`,
+      { include_video_language: 'pt,en,null' },
+      signal
+    );
+    return TmdbMapper.selectOfficialTrailerKey(dto.results);
   },
 
   async getWatchProviders(movieId: number, region: string, signal?: AbortSignal): Promise<WatchProvider[]> {

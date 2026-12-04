@@ -12,7 +12,13 @@
       "backgroundColor": "#121212"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "LSApplicationQueriesSchemes": [
+          "youtube",
+          "vnd.youtube"
+        ]
+      }
     },
     "android": {
       "package": "pt.isep.dssmv.cinetrack",
