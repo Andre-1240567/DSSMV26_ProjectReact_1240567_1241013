@@ -86,11 +86,17 @@ export interface Cinema {
 }
 
 export interface UserPreferences {
+  /** Cinema search radius in km, [1, 100] (US5). */
   cinemaRadiusKm: number;
+  /** ISO 3166-1 alpha-2 region used for TMDB watch providers (US4). */
   defaultRegion: string;
+  /** Minimum TMDB vote average, [0.0, 10.0] (US6). */
   minRating: number;
+  /** 0 = no filter, otherwise >= 1888 (US6). */
   minReleaseYear: number;
+  /** Subscribed platforms as TMDB provider IDs, e.g. "8" = Netflix (US6). */
   streamingProviders: string[];
+  /** Accelerometer shake threshold in g (US6). */
   shakeThreshold: number;
   darkTheme: boolean;
 }

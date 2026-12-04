@@ -10,6 +10,7 @@ export const Colors = {
     surfaceVariant: '#2A2A2A',
     primary: '#E50914', // CineTrack Red Accent
     primaryVariant: '#B81D24',
+    onPrimary: '#FFFFFF',
     secondary: '#FFC107', // Gold rating star accent
     textPrimary: '#FFFFFF',
     textSecondary: '#AAAAAA',
@@ -25,6 +26,7 @@ export const Colors = {
     surfaceVariant: '#F1F3F5',
     primary: '#E50914',
     primaryVariant: '#B81D24',
+    onPrimary: '#FFFFFF',
     secondary: '#F59E0B',
     textPrimary: '#111827',
     textSecondary: '#6B7280',
@@ -35,6 +37,8 @@ export const Colors = {
     success: '#10B981',
   },
 };
+
+export type ThemeColors = typeof Colors.dark;
 
 export const Spacing = {
   xs: 4,

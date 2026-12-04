@@ -1,8 +1,9 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Spacing } from '../constants/theme';
+import { Spacing } from '../constants/theme';
 import { MovieList } from '../types';
+import { useAppTheme } from '../contexts/PreferencesContext';
 
 interface ListCardProps {
   list: MovieList;
@@ -26,7 +27,7 @@ function formatShortDate(isoDate: string): string {
  * Reusable MovieList Card component (View Layer - US2).
  */
 export function ListCard({ list, onPress, onDelete }: ListCardProps) {
-  const theme = Colors.dark;
+  const theme = useAppTheme();
 
   return (
     <Pressable

@@ -12,10 +12,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { FormInput } from '../components/FormInput';
 import { PrimaryButton } from '../components/PrimaryButton';
-import { Colors, Spacing } from '../constants/theme';
+import { Spacing } from '../constants/theme';
 import { useAuth } from '../contexts/AuthContext';
 import { InvalidDataError } from '../models/errors';
 import { AuthStackParamList } from '../types';
+import { useAppTheme } from '../contexts/PreferencesContext';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 
@@ -24,7 +25,7 @@ type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
  */
 export function RegisterScreen({ navigation }: Props) {
   const { signUp } = useAuth();
-  const theme = Colors.dark;
+  const theme = useAppTheme();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');

@@ -1,7 +1,8 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Spacing } from '../constants/theme';
+import { Spacing } from '../constants/theme';
+import { useAppTheme } from '../contexts/PreferencesContext';
 
 interface StatCardProps {
   icon: keyof typeof Ionicons.glyphMap;
@@ -14,7 +15,7 @@ interface StatCardProps {
  * Reusable metric card for Profile statistics (View Layer - US7).
  */
 export function StatCard({ icon, label, value, accentColor }: StatCardProps) {
-  const theme = Colors.dark;
+  const theme = useAppTheme();
   const iconColor = accentColor ?? theme.primary;
 
   return (

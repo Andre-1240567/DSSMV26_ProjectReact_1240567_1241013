@@ -1,10 +1,9 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, NavigationContainer, Theme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../constants/theme';
 import { useAuth } from '../contexts/AuthContext';
 import { LoginScreen } from '../screens/LoginScreen';
 import { RegisterScreen } from '../screens/RegisterScreen';
@@ -13,6 +12,7 @@ import { ListDetailsScreen } from '../screens/ListDetailsScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { PlaceholderScreen } from '../screens/PlaceholderScreen';
 import { AuthStackParamList, MainTabParamList, RootStackParamList } from '../types';
+import { useAppTheme, usePreferences } from '../contexts/PreferencesContext';
 
 const AuthStack = createNativeStackNavigator<AuthStackParamList>();
 const MainStack = createNativeStackNavigator<RootStackParamList>();
@@ -46,7 +46,7 @@ function CinemasPlaceholder() {
 }
 
 function MainTabs() {
-  const theme = Colors.dark;
+  const theme = useAppTheme();
 
   return (
     <Tab.Navigator
@@ -78,7 +78,7 @@ function MainTabs() {
 }
 
 function MainNavigator() {
-  const theme = Colors.dark;
+  const theme = useAppTheme();
 
   return (
     <MainStack.Navigator
@@ -107,7 +107,25 @@ function MainNavigator() {
  */
 export function RootNavigator() {
   const { user, isLoading } = useAuth();
-  const theme = Colors.dark;
+  const { preferences } = usePreferences();
+  const theme = useAppTheme();
+
+  // Keeps React Navigation's own surfaces (screen backgrounds, headers) in sync with US8 theme.
+  const navigationTheme = useMemo<Theme>(() => {
+    const base = preferences.darkTheme ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        primary: theme.primary,
+        background: theme.background,
+        card: theme.surface,
+        text: theme.textPrimary,
+        border: theme.border,
+        notification: theme.primary,
+      },
+    };
+  }, [preferences.darkTheme, theme]);
 
   if (isLoading) {
     return (
@@ -118,7 +136,7 @@ export function RootNavigator() {
   }
 
   return (
-    <NavigationContainer>
+    <NavigationContainer theme={navigationTheme}>
       {user ? <MainNavigator /> : <AuthNavigator />}
     </NavigationContainer>
   );

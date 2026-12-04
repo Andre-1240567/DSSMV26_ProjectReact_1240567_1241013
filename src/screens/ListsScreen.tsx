@@ -15,9 +15,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { FirestoreService } from '../api/firestoreService';
 import { CreateListModal } from '../components/CreateListModal';
 import { ListCard } from '../components/ListCard';
-import { Colors, Spacing } from '../constants/theme';
+import { Spacing } from '../constants/theme';
 import { useAuth } from '../contexts/AuthContext';
 import { MovieList, RootStackParamList } from '../types';
+import { useAppTheme } from '../contexts/PreferencesContext';
 
 /**
  * Authenticated Movie Lists Dashboard (US2 - View + Screen Controller).
@@ -25,7 +26,7 @@ import { MovieList, RootStackParamList } from '../types';
 export function ListsScreen() {
   const { user } = useAuth();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const theme = Colors.dark;
+  const theme = useAppTheme();
 
   const [lists, setLists] = useState<MovieList[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -150,7 +151,7 @@ export function ListsScreen() {
         ]}
         accessibilityLabel="Criar nova lista"
       >
-        <Ionicons name="add" size={28} color={theme.textPrimary} />
+        <Ionicons name="add" size={28} color={theme.onPrimary} />
       </Pressable>
 
       <CreateListModal
