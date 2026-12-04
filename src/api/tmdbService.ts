@@ -9,7 +9,7 @@ import {
   TmdbVideosResponseDto,
   TmdbWatchProvidersResponseDto,
 } from '../models/TmdbMapper';
-import { Movie, WatchProvider } from '../types';
+import { Movie, UserPreferences, WatchProvider } from '../types';
 
 const API_KEY = process.env.EXPO_PUBLIC_TMDB_API_KEY ?? '';
 const LANGUAGE = 'pt-PT';
@@ -142,6 +142,20 @@ export const TmdbService = {
     const dto = await request<TmdbPagedResponseDto<TmdbMovieDto>>(
       '/search/movie',
       { query: query.trim(), page, include_adult: 'false' },
+      signal
+    );
+    return TmdbMapper.toMoviePage(dto);
+  },
+
+  /** Discovers popular movies filtered by the user's preferences (US4/US8). */
+  async discoverMovies(
+    preferences: UserPreferences,
+    page = 1,
+    signal?: AbortSignal
+  ): Promise<MoviePage> {
+    const dto = await request<TmdbPagedResponseDto<TmdbMovieDto>>(
+      '/discover/movie',
+      TmdbMapper.buildDiscoverParams(preferences, page),
       signal
     );
     return TmdbMapper.toMoviePage(dto);

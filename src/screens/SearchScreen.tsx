@@ -16,7 +16,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { isAbortError, TmdbService } from '../api/tmdbService';
 import { MovieCard } from '../components/MovieCard';
 import { Spacing } from '../constants/theme';
-import { useAppTheme } from '../contexts/PreferencesContext';
+import { useAppTheme, usePreferences } from '../contexts/PreferencesContext';
 import { Movie, RootStackParamList } from '../types';
 
 const DEBOUNCE_MS = 400;
@@ -38,6 +38,7 @@ function appendUnique(current: Movie[], incoming: Movie[]): Movie[] {
  */
 export function SearchScreen() {
   const theme = useAppTheme();
+  const { preferences } = usePreferences();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
   const [query, setQuery] = useState('');
@@ -55,6 +56,7 @@ export function SearchScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const isDiscoverMode = activeQuery.length === 0;
 
   // Debounce typing (AC03).
   useEffect(() => {
@@ -62,26 +64,27 @@ export function SearchScreen() {
     return () => clearTimeout(timer);
   }, [query]);
 
-  // First page for each new term; the previous in-flight request is cancelled.
+  const fetchMoviePage = useCallback(
+    (targetPage: number, signal?: AbortSignal) =>
+      activeQuery.length > 0
+        ? TmdbService.searchMovies(activeQuery, targetPage, signal)
+        : TmdbService.discoverMovies(preferences, targetPage, signal),
+    [activeQuery, preferences]
+  );
+
+  // First page for each new search term or preference update; cancels previous in-flight request.
   useEffect(() => {
     abortRef.current?.abort();
 
-    if (activeQuery.length === 0) {
-      setMovies([]);
-      setTotalPages(0);
-      setTotalResults(0);
-      setStatus('idle');
-      setError(null);
-      return;
-    }
-
     const controller = new AbortController();
     abortRef.current = controller;
+    setMovies([]);
+    setPage(1);
     setStatus('loading');
     setError(null);
     setIsLoadingMore(false);
 
-    TmdbService.searchMovies(activeQuery, 1, controller.signal)
+    fetchMoviePage(1, controller.signal)
       .then((result) => {
         setMovies(appendUnique([], result.movies));
         setPage(result.page);
@@ -96,14 +99,14 @@ export function SearchScreen() {
       });
 
     return () => controller.abort();
-  }, [activeQuery, retryToken]);
+  }, [fetchMoviePage, retryToken]);
 
   const loadMore = useCallback(() => {
     if (status !== 'success' || isLoadingMore || page >= totalPages) return;
 
     const controller = abortRef.current;
     setIsLoadingMore(true);
-    TmdbService.searchMovies(activeQuery, page + 1, controller?.signal)
+    fetchMoviePage(page + 1, controller?.signal)
       .then((result) => {
         setMovies((current) => appendUnique(current, result.movies));
         setPage(result.page);
@@ -113,7 +116,7 @@ export function SearchScreen() {
         if (!isAbortError(err)) setError(errorMessage(err));
       })
       .finally(() => setIsLoadingMore(false));
-  }, [activeQuery, isLoadingMore, page, status, totalPages]);
+  }, [fetchMoviePage, isLoadingMore, page, status, totalPages]);
 
   const handleSubmit = () => {
     const trimmed = query.trim();
@@ -144,7 +147,9 @@ export function SearchScreen() {
       return (
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={theme.primary} />
-          <Text style={[styles.stateText, { color: theme.textSecondary }]}>A pesquisar no TMDB...</Text>
+          <Text style={[styles.stateText, { color: theme.textSecondary }]}>
+            {isDiscoverMode ? 'A carregar sugestões para si...' : 'A pesquisar no TMDB...'}
+          </Text>
         </View>
       );
     }
@@ -153,7 +158,9 @@ export function SearchScreen() {
       return (
         <View style={styles.centered}>
           <Ionicons name="cloud-offline-outline" size={48} color={theme.error} />
-          <Text style={[styles.stateTitle, { color: theme.textPrimary }]}>Falha na pesquisa</Text>
+          <Text style={[styles.stateTitle, { color: theme.textPrimary }]}>
+            {isDiscoverMode ? 'Falha ao carregar sugestões' : 'Falha na pesquisa'}
+          </Text>
           <Text style={[styles.stateText, { color: theme.textSecondary }]}>{error}</Text>
           <Pressable
             onPress={() => setRetryToken((token) => token + 1)}
@@ -165,13 +172,15 @@ export function SearchScreen() {
       );
     }
 
-    if (status === 'success') {
+    if (isDiscoverMode) {
       return (
         <View style={styles.centered}>
-          <Ionicons name="search-outline" size={48} color={theme.textMuted} />
-          <Text style={[styles.stateTitle, { color: theme.textPrimary }]}>Sem resultados</Text>
+          <Ionicons name="options-outline" size={48} color={theme.textMuted} />
+          <Text style={[styles.stateTitle, { color: theme.textPrimary }]}>
+            Sem filmes para estes filtros
+          </Text>
           <Text style={[styles.stateText, { color: theme.textSecondary }]}>
-            Nenhum filme encontrado para "{activeQuery}".
+            Ajuste a nota mínima, ano ou plataformas nas Preferências do Perfil, ou pesquise pelo título.
           </Text>
         </View>
       );
@@ -179,18 +188,25 @@ export function SearchScreen() {
 
     return (
       <View style={styles.centered}>
-        <Ionicons name="film-outline" size={48} color={theme.textMuted} />
-        <Text style={[styles.stateTitle, { color: theme.textPrimary }]}>
-          {emptySubmit ? 'Introduza um título' : 'Descubra filmes'}
-        </Text>
+        <Ionicons name="search-outline" size={48} color={theme.textMuted} />
+        <Text style={[styles.stateTitle, { color: theme.textPrimary }]}>Sem resultados</Text>
         <Text style={[styles.stateText, { color: theme.textSecondary }]}>
-          {emptySubmit
-            ? 'Escreva pelo menos uma palavra para pesquisar.'
-            : 'Pesquise por título para ver detalhes e onde assistir.'}
+          Nenhum filme encontrado para "{activeQuery}".
         </Text>
       </View>
     );
   };
+
+  const discoverSummary = [
+    'Sugestões para si',
+    preferences.minRating > 0 ? `Nota ≥ ${preferences.minRating.toFixed(1)}` : null,
+    preferences.minReleaseYear > 0 ? `Desde ${preferences.minReleaseYear}` : null,
+    preferences.streamingProviders.length > 0
+      ? `${preferences.streamingProviders.length} plataforma(s) · ${preferences.defaultRegion}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join('  ·  ');
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
@@ -224,7 +240,15 @@ export function SearchScreen() {
           ) : null}
         </View>
 
-        {status === 'success' && totalResults > 0 ? (
+        {emptySubmit ? (
+          <Text style={[styles.resultCount, { color: theme.error }]}>
+            Introduza pelo menos uma palavra para pesquisar.
+          </Text>
+        ) : isDiscoverMode ? (
+          <Text style={[styles.resultCount, { color: theme.textSecondary }]} numberOfLines={1}>
+            {discoverSummary}
+          </Text>
+        ) : status === 'success' && totalResults > 0 ? (
           <Text style={[styles.resultCount, { color: theme.textSecondary }]}>
             {totalResults} {totalResults === 1 ? 'resultado' : 'resultados'}
           </Text>
