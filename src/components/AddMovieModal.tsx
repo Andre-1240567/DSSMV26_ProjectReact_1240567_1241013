@@ -6,16 +6,18 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from 'react-native';
 import { Spacing } from '../constants/theme';
 import { useAppTheme } from '../contexts/PreferencesContext';
-import { InvalidDataError } from '../models/errors';
-import { createSavedMovieEntity } from '../models/SavedMovieModel';
+import { InvalidDataError, InvalidRatingError } from '../models/errors';
+import { createRatingEntity, createSavedMovieEntity } from '../models/SavedMovieModel';
 import { SavedMovie, WatchStatus } from '../types';
 import { FormInput } from './FormInput';
 import { PrimaryButton } from './PrimaryButton';
+import { StarRatingInput } from './StarRatingInput';
 import { WatchStatusSelector } from './WatchStatusSelector';
 
 interface AddMovieModalProps {
@@ -25,7 +27,7 @@ interface AddMovieModalProps {
 }
 
 /**
- * Modal dialog for manually adding a SavedMovie to a collection (View Layer - US3).
+ * Modal dialog for manually adding a SavedMovie (with optional immediate Rating) (View Layer - US3).
  */
 export function AddMovieModal({ visible, onClose, onAdd }: AddMovieModalProps) {
   const theme = useAppTheme();
@@ -33,6 +35,9 @@ export function AddMovieModal({ visible, onClose, onAdd }: AddMovieModalProps) {
   const [releaseYearText, setReleaseYearText] = useState('');
   const [overview, setOverview] = useState('');
   const [status, setStatus] = useState<WatchStatus>(WatchStatus.PLAN_TO_WATCH);
+  const [includeRating, setIncludeRating] = useState(false);
+  const [ratingScore, setRatingScore] = useState(4.0);
+  const [ratingComment, setRatingComment] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -41,6 +46,9 @@ export function AddMovieModal({ visible, onClose, onAdd }: AddMovieModalProps) {
     setReleaseYearText('');
     setOverview('');
     setStatus(WatchStatus.PLAN_TO_WATCH);
+    setIncludeRating(false);
+    setRatingScore(4.0);
+    setRatingComment('');
     setError(null);
   };
 
@@ -55,17 +63,27 @@ export function AddMovieModal({ visible, onClose, onAdd }: AddMovieModalProps) {
     setIsSubmitting(true);
     try {
       const parsedYear = Number.parseInt(releaseYearText.trim(), 10);
+      const rating = includeRating
+        ? createRatingEntity(ratingScore, ratingComment)
+        : undefined;
+
       const movieEntity = createSavedMovieEntity({
         title,
         releaseYear: Number.isFinite(parsedYear) ? parsedYear : 0,
         overview,
         status,
+        rating,
       });
+
       await onAdd(movieEntity);
       resetForm();
       onClose();
     } catch (err) {
-      if (err instanceof InvalidDataError || err instanceof Error) {
+      if (
+        err instanceof InvalidDataError ||
+        err instanceof InvalidRatingError ||
+        err instanceof Error
+      ) {
         setError(err.message);
       } else {
         setError('Não foi possível adicionar o filme.');
@@ -125,6 +143,29 @@ export function AddMovieModal({ visible, onClose, onAdd }: AddMovieModalProps) {
               disabled={isSubmitting}
             />
 
+            <View style={[styles.ratingToggleRow, { borderColor: theme.border }]}>
+              <Text style={[styles.ratingToggleLabel, { color: theme.textPrimary }]}>
+                Avaliar já (opcional)
+              </Text>
+              <Switch
+                value={includeRating}
+                onValueChange={setIncludeRating}
+                disabled={isSubmitting}
+                trackColor={{ false: theme.border, true: theme.primary }}
+                thumbColor={theme.onPrimary}
+              />
+            </View>
+
+            {includeRating ? (
+              <StarRatingInput
+                score={ratingScore}
+                comment={ratingComment}
+                onChangeScore={setRatingScore}
+                onChangeComment={setRatingComment}
+                disabled={isSubmitting}
+              />
+            ) : null}
+
             <View style={styles.actions}>
               <Pressable
                 onPress={handleClose}
@@ -153,7 +194,7 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
   },
   dialog: {
-    maxHeight: '85%',
+    maxHeight: '88%',
     borderRadius: 16,
     borderWidth: 1,
     padding: Spacing.lg,
@@ -170,6 +211,18 @@ const styles = StyleSheet.create({
   overviewInput: {
     minHeight: 70,
     textAlignVertical: 'top',
+  },
+  ratingToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    paddingTop: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  ratingToggleLabel: {
+    fontSize: 14,
+    fontWeight: '600',
   },
   actions: {
     flexDirection: 'row',

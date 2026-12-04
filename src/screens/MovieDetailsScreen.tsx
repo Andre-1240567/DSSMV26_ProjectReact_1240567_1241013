@@ -356,8 +356,13 @@ export function MovieDetailsScreen({ route }: Props) {
         visible={isAddToListVisible}
         movie={movie}
         onClose={() => setIsAddToListVisible(false)}
-        onSaved={(listName) =>
-          Alert.alert('Guardado', `"${movie.title}" adicionado à lista "${listName}".`)
+        onSaved={(listName, rated) =>
+          Alert.alert(
+            'Guardado',
+            rated
+              ? `"${movie.title}" adicionado à lista "${listName}" com a sua avaliação.`
+              : `"${movie.title}" adicionado à lista "${listName}".`
+          )
         }
       />
 
