@@ -1,4 +1,6 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Config } from '../constants/config';
+import { toTmdbRatingValue } from '../models/SavedMovieModel';
 import {
   MoviePage,
   TmdbMapper,
@@ -28,14 +30,34 @@ export function isAbortError(err: unknown): boolean {
   return err instanceof Error && err.name === 'AbortError';
 }
 
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'DELETE';
+  body?: unknown;
+  signal?: AbortSignal;
+}
+
+interface TmdbGuestSessionDto {
+  success?: boolean;
+  guest_session_id?: string;
+}
+
+interface TmdbRatingResponseDto {
+  success?: boolean;
+  status_code?: number;
+  status_message?: string;
+}
+
 async function request<T>(
   path: string,
   params: Record<string, string | number | undefined> = {},
-  signal?: AbortSignal
+  options: RequestOptions | AbortSignal = {}
 ): Promise<T> {
   if (!API_KEY) {
     throw new TmdbError('Chave da API TMDB em falta. Configure EXPO_PUBLIC_TMDB_API_KEY no ficheiro .env.');
   }
+
+  const resolvedOptions: RequestOptions =
+    options instanceof AbortSignal ? { signal: options } : options;
 
   const query = new URLSearchParams({ api_key: API_KEY, language: LANGUAGE });
   for (const [key, value] of Object.entries(params)) {
@@ -44,11 +66,22 @@ async function request<T>(
     }
   }
 
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  const method = resolvedOptions.method ?? 'GET';
+  let serializedBody: string | undefined;
+
+  if (resolvedOptions.body !== undefined) {
+    headers['Content-Type'] = 'application/json;charset=utf-8';
+    serializedBody = JSON.stringify(resolvedOptions.body);
+  }
+
   let response: Response;
   try {
     response = await fetch(`${Config.api.tmdbBaseUrl}${path}?${query.toString()}`, {
-      headers: { Accept: 'application/json' },
-      signal,
+      method,
+      headers,
+      body: serializedBody,
+      signal: resolvedOptions.signal,
     });
   } catch (err) {
     if (isAbortError(err)) throw err;
@@ -57,7 +90,7 @@ async function request<T>(
 
   if (!response.ok) {
     if (response.status === 401) {
-      throw new TmdbError('Chave da API TMDB inválida.', 401);
+      throw new TmdbError('Sessão ou chave da API TMDB inválida.', 401);
     }
     if (response.status === 404) {
       throw new TmdbError('Filme não encontrado no TMDB.', 404);
@@ -71,8 +104,34 @@ async function request<T>(
   return (await response.json()) as T;
 }
 
+async function getOrCreateGuestSessionId(forceRefresh = false): Promise<string> {
+  if (!forceRefresh) {
+    try {
+      const cached = await AsyncStorage.getItem(Config.storageKeys.tmdbGuestSession);
+      if (cached && cached.trim().length > 0) {
+        return cached.trim();
+      }
+    } catch {
+      // Proceed to create a fresh guest session if AsyncStorage read fails
+    }
+  }
+
+  const dto = await request<TmdbGuestSessionDto>('/authentication/guest_session/new');
+  if (!dto.success || !dto.guest_session_id) {
+    throw new TmdbError('Não foi possível iniciar sessão de convidado no TMDB.');
+  }
+
+  try {
+    await AsyncStorage.setItem(Config.storageKeys.tmdbGuestSession, dto.guest_session_id);
+  } catch {
+    // Non-fatal: session ID still works in memory for this call
+  }
+
+  return dto.guest_session_id;
+}
+
 /**
- * Asynchronous REST client for The Movie Database API v3 (US4 AC01).
+ * Asynchronous REST client for The Movie Database API v3 (US3, US4, US10).
  */
 export const TmdbService = {
   imageUrl(path: string | null | undefined, size: TmdbImageSize = 'w500'): string | null {
@@ -122,5 +181,57 @@ export const TmdbService = {
   async getWatchProviders(movieId: number, region: string, signal?: AbortSignal): Promise<WatchProvider[]> {
     const dto = await request<TmdbWatchProvidersResponseDto>(`/movie/${movieId}/watch/providers`, {}, signal);
     return TmdbMapper.toWatchProviders(dto, region);
+  },
+
+  /**
+   * Submits a [1.0, 5.0] star rating to TMDB via POST /3/movie/{id}/rating (US3 AC06).
+   * Automatically creates and caches a TMDB guest session, retrying once if expired.
+   */
+  async submitGuestRating(tmdbId: number, stars: number): Promise<void> {
+    if (tmdbId <= 0) return;
+    const tmdbScore = toTmdbRatingValue(stars);
+
+    const postWithSession = async (sessionId: string) =>
+      request<TmdbRatingResponseDto>(
+        `/movie/${tmdbId}/rating`,
+        { guest_session_id: sessionId },
+        { method: 'POST', body: { value: tmdbScore } }
+      );
+
+    let sessionId = await getOrCreateGuestSessionId(false);
+    try {
+      const response = await postWithSession(sessionId);
+      if (response.status_code === 3) {
+        sessionId = await getOrCreateGuestSessionId(true);
+        await postWithSession(sessionId);
+      }
+    } catch (err) {
+      if (err instanceof TmdbError && err.status === 401) {
+        sessionId = await getOrCreateGuestSessionId(true);
+        await postWithSession(sessionId);
+        return;
+      }
+      throw err;
+    }
+  },
+
+  /**
+   * Deletes a movie rating from TMDB via DELETE /3/movie/{id}/rating (US3 AC06).
+   */
+  async deleteGuestRating(tmdbId: number): Promise<void> {
+    if (tmdbId <= 0) return;
+    let sessionId: string | null = null;
+    try {
+      sessionId = await AsyncStorage.getItem(Config.storageKeys.tmdbGuestSession);
+    } catch {
+      return;
+    }
+    if (!sessionId || sessionId.trim().length === 0) return;
+
+    await request<TmdbRatingResponseDto>(
+      `/movie/${tmdbId}/rating`,
+      { guest_session_id: sessionId.trim() },
+      { method: 'DELETE' }
+    );
   },
 };
