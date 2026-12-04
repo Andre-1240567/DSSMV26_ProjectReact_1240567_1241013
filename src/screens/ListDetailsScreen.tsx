@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { FirestoreService } from '../api/firestoreService';
+import { ShareService } from '../api/shareService';
 import { TmdbService } from '../api/tmdbService';
 import { AddMovieModal } from '../components/AddMovieModal';
 import { RatingModal } from '../components/RatingModal';
@@ -36,7 +37,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ListDetails'>;
  * List Details Screen managing SavedMovies, Ratings, and local Filter/Sort (US3 & US9).
  */
 export function ListDetailsScreen({ route, navigation }: Props) {
-  const { listId } = route.params;
+  const { listId, listName } = route.params;
   const { user } = useAuth();
   const theme = useAppTheme();
 
@@ -84,6 +85,20 @@ export function ListDetailsScreen({ route, navigation }: Props) {
     () => SavedMovieFilterSorter.filterAndSort(movies, selectedStatus, searchQuery, sortOption),
     [movies, selectedStatus, searchQuery, sortOption]
   );
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <Pressable
+          onPress={() => void ShareService.shareMovieList(listName, visibleMovies)}
+          hitSlop={10}
+          accessibilityLabel={`Partilhar lista ${listName}`}
+        >
+          <Ionicons name="share-social-outline" size={22} color={theme.textPrimary} />
+        </Pressable>
+      ),
+    });
+  }, [navigation, listName, visibleMovies, theme.textPrimary]);
 
   const hasActiveFilters = selectedStatus !== null || searchQuery.trim().length > 0;
 
@@ -300,6 +315,7 @@ export function ListDetailsScreen({ route, navigation }: Props) {
               onPress={handleOpenDetails}
               onRate={setRatingTarget}
               onChangeStatus={handleChangeStatus}
+              onShare={(savedMovie) => void ShareService.shareSavedMovie(savedMovie)}
               onDelete={handleDeleteMovie}
             />
           )}

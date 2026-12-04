@@ -12,6 +12,7 @@ interface SavedMovieCardProps {
   onPress: (movie: SavedMovie) => void;
   onRate: (movie: SavedMovie) => void;
   onChangeStatus: (movie: SavedMovie) => void;
+  onShare: (movie: SavedMovie) => void;
   onDelete: (movie: SavedMovie) => void;
 }
 
@@ -30,6 +31,7 @@ export function SavedMovieCard({
   onPress,
   onRate,
   onChangeStatus,
+  onShare,
   onDelete,
 }: SavedMovieCardProps) {
   const theme = useAppTheme();
@@ -136,6 +138,17 @@ export function SavedMovieCard({
               {movie.rating ? 'Editar Avaliação' : 'Avaliar'}
             </Text>
           </Pressable>
+
+          <Pressable
+            onPress={() => onShare(movie)}
+            style={[styles.shareButton, { borderColor: theme.border, backgroundColor: theme.surfaceVariant }]}
+            accessibilityLabel={`Partilhar ${movie.title}`}
+          >
+            <Ionicons name="share-social-outline" size={14} color={theme.textPrimary} />
+            <Text style={[styles.shareButtonText, { color: theme.textPrimary }]}>
+              Partilhar
+            </Text>
+          </Pressable>
         </View>
       </View>
     </Pressable>
@@ -222,6 +235,8 @@ const styles = StyleSheet.create({
   },
   actionsRow: {
     flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     marginTop: 8,
   },
   rateButton: {
@@ -236,5 +251,18 @@ const styles = StyleSheet.create({
   rateButtonText: {
     fontSize: 12,
     fontWeight: '700',
+  },
+  shareButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  shareButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
   },
 });

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { ShareService } from '../api/shareService';
 import { isAbortError, TmdbService } from '../api/tmdbService';
 import { AddToListModal } from '../components/AddToListModal';
 import { ProviderBadge } from '../components/ProviderBadge';
@@ -63,7 +64,7 @@ async function openYouTubeTrailer(videoKey: string): Promise<void> {
 /**
  * Movie metadata + streaming providers for the configured region (US4 - View + Controller).
  */
-export function MovieDetailsScreen({ route }: Props) {
+export function MovieDetailsScreen({ route, navigation }: Props) {
   const { movieId } = route.params;
   const theme = useAppTheme();
   const { preferences } = usePreferences();
@@ -88,6 +89,22 @@ export function MovieDetailsScreen({ route }: Props) {
   useEffect(() => {
     setTrailerKey(undefined);
   }, [movieId]);
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: movie
+        ? () => (
+            <Pressable
+              onPress={() => void ShareService.shareMovie(movie)}
+              hitSlop={10}
+              accessibilityLabel={`Partilhar ${movie.title}`}
+            >
+              <Ionicons name="share-social-outline" size={22} color={theme.textPrimary} />
+            </Pressable>
+          )
+        : undefined,
+    });
+  }, [navigation, movie, theme.textPrimary]);
 
   const handleWatchTrailer = async () => {
     if (isOpeningTrailer) return;
@@ -303,7 +320,24 @@ export function MovieDetailsScreen({ route }: Props) {
           >
             <Ionicons name="star-outline" size={18} color={theme.secondary} />
             <Text style={[styles.secondaryActionText, { color: theme.textPrimary }]}>
-              Avaliar (TMDB)
+              Avaliar
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => void ShareService.shareMovie(movie)}
+            style={({ pressed }) => [
+              styles.secondaryActionButton,
+              {
+                backgroundColor: theme.surfaceVariant,
+                borderColor: theme.border,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}
+          >
+            <Ionicons name="share-social-outline" size={18} color={theme.textPrimary} />
+            <Text style={[styles.secondaryActionText, { color: theme.textPrimary }]}>
+              Partilhar
             </Text>
           </Pressable>
         </View>
