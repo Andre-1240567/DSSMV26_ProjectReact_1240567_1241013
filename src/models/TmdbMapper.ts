@@ -1,4 +1,4 @@
-import { Movie, WatchProvider } from '../types';
+import { Movie, UserPreferences, WatchProvider } from '../types';
 
 /**
  * Raw TMDB REST DTOs (subset of fields used by CineTrackReact) and pure mapping
@@ -159,5 +159,35 @@ export class TmdbMapper {
   static releaseYear(releaseDate: string): number | null {
     const match = /^(\d{4})/.exec(releaseDate ?? '');
     return match ? Number(match[1]) : null;
+  }
+
+  /**
+   * Builds TMDB /discover/movie query parameters from local UserPreferences (US4/US8).
+   */
+  static buildDiscoverParams(
+    preferences: UserPreferences,
+    page = 1
+  ): Record<string, string | number | undefined> {
+    const params: Record<string, string | number | undefined> = {
+      page,
+      include_adult: 'false',
+      sort_by: 'popularity.desc',
+      'vote_count.gte': 100,
+    };
+
+    if (preferences.minRating > 0) {
+      params['vote_average.gte'] = preferences.minRating;
+    }
+
+    if (preferences.minReleaseYear > 0) {
+      params['primary_release_date.gte'] = `${preferences.minReleaseYear}-01-01`;
+    }
+
+    if (preferences.streamingProviders.length > 0) {
+      params.with_watch_providers = preferences.streamingProviders.join('|');
+      params.watch_region = preferences.defaultRegion.toUpperCase();
+    }
+
+    return params;
   }
 }

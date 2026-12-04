@@ -125,4 +125,50 @@ describe('TmdbMapper (US4)', () => {
     expect(TmdbMapper.releaseYear('')).toBeNull();
     expect(TmdbMapper.releaseYear('unknown')).toBeNull();
   });
+
+  it('builds TMDB discover params from user preferences', () => {
+    const withFilters = TmdbMapper.buildDiscoverParams(
+      {
+        cinemaRadiusKm: 10,
+        defaultRegion: 'pt',
+        minRating: 7.5,
+        minReleaseYear: 2015,
+        streamingProviders: ['8', '337'],
+        shakeThreshold: 3.2,
+        darkTheme: true,
+      },
+      2
+    );
+
+    expect(withFilters).toEqual({
+      page: 2,
+      include_adult: 'false',
+      sort_by: 'popularity.desc',
+      'vote_count.gte': 100,
+      'vote_average.gte': 7.5,
+      'primary_release_date.gte': '2015-01-01',
+      with_watch_providers: '8|337',
+      watch_region: 'PT',
+    });
+
+    const minimal = TmdbMapper.buildDiscoverParams(
+      {
+        cinemaRadiusKm: 10,
+        defaultRegion: 'PT',
+        minRating: 0,
+        minReleaseYear: 0,
+        streamingProviders: [],
+        shakeThreshold: 3.2,
+        darkTheme: true,
+      },
+      1
+    );
+
+    expect(minimal).toEqual({
+      page: 1,
+      include_adult: 'false',
+      sort_by: 'popularity.desc',
+      'vote_count.gte': 100,
+    });
+  });
 });

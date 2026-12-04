@@ -28,5 +28,6 @@ export const Config = {
     theme: '@cinetrack_theme',
     searchHistory: '@cinetrack_search_history',
     preferences: '@cinetrack_preferences',
+    tmdbGuestSession: '@cinetrack_tmdb_guest_session',
   },
 };

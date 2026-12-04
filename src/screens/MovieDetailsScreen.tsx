@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -13,8 +13,11 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { ShareService } from '../api/shareService';
 import { isAbortError, TmdbService } from '../api/tmdbService';
+import { AddToListModal } from '../components/AddToListModal';
 import { ProviderBadge } from '../components/ProviderBadge';
+import { RatingModal } from '../components/RatingModal';
 import { Spacing } from '../constants/theme';
 import { useAppTheme, usePreferences } from '../contexts/PreferencesContext';
 import { TmdbMapper } from '../models/TmdbMapper';
@@ -61,7 +64,7 @@ async function openYouTubeTrailer(videoKey: string): Promise<void> {
 /**
  * Movie metadata + streaming providers for the configured region (US4 - View + Controller).
  */
-export function MovieDetailsScreen({ route }: Props) {
+export function MovieDetailsScreen({ route, navigation }: Props) {
   const { movieId } = route.params;
   const theme = useAppTheme();
   const { preferences } = usePreferences();
@@ -80,10 +83,28 @@ export function MovieDetailsScreen({ route }: Props) {
   /** undefined = not fetched yet, null = movie has no trailer. */
   const [trailerKey, setTrailerKey] = useState<string | null | undefined>(undefined);
   const [isOpeningTrailer, setIsOpeningTrailer] = useState(false);
+  const [isAddToListVisible, setIsAddToListVisible] = useState(false);
+  const [isRatingVisible, setIsRatingVisible] = useState(false);
 
   useEffect(() => {
     setTrailerKey(undefined);
   }, [movieId]);
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: movie
+        ? () => (
+            <Pressable
+              onPress={() => void ShareService.shareMovie(movie)}
+              hitSlop={10}
+              accessibilityLabel={`Partilhar ${movie.title}`}
+            >
+              <Ionicons name="share-social-outline" size={22} color={theme.textPrimary} />
+            </Pressable>
+          )
+        : undefined,
+    });
+  }, [navigation, movie, theme.textPrimary]);
 
   const handleWatchTrailer = async () => {
     if (isOpeningTrailer) return;
@@ -104,6 +125,11 @@ export function MovieDetailsScreen({ route }: Props) {
     } finally {
       setIsOpeningTrailer(false);
     }
+  };
+
+  const handleSubmitTmdbRating = async (score: number) => {
+    await TmdbService.submitGuestRating(movieId, score);
+    Alert.alert('Avaliação enviada', `A sua nota (${score.toFixed(1)} ★) foi submetida no TMDB.`);
   };
 
   useEffect(() => {
@@ -263,6 +289,59 @@ export function MovieDetailsScreen({ route }: Props) {
           )}
         </Pressable>
 
+        <View style={styles.secondaryActionsRow}>
+          <Pressable
+            onPress={() => setIsAddToListVisible(true)}
+            style={({ pressed }) => [
+              styles.secondaryActionButton,
+              {
+                backgroundColor: theme.surfaceVariant,
+                borderColor: theme.border,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}
+          >
+            <Ionicons name="bookmark-outline" size={18} color={theme.textPrimary} />
+            <Text style={[styles.secondaryActionText, { color: theme.textPrimary }]}>
+              Adicionar à Lista
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => setIsRatingVisible(true)}
+            style={({ pressed }) => [
+              styles.secondaryActionButton,
+              {
+                backgroundColor: theme.surfaceVariant,
+                borderColor: theme.border,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}
+          >
+            <Ionicons name="star-outline" size={18} color={theme.secondary} />
+            <Text style={[styles.secondaryActionText, { color: theme.textPrimary }]}>
+              Avaliar
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => void ShareService.shareMovie(movie)}
+            style={({ pressed }) => [
+              styles.secondaryActionButton,
+              {
+                backgroundColor: theme.surfaceVariant,
+                borderColor: theme.border,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}
+          >
+            <Ionicons name="share-social-outline" size={18} color={theme.textPrimary} />
+            <Text style={[styles.secondaryActionText, { color: theme.textPrimary }]}>
+              Partilhar
+            </Text>
+          </Pressable>
+        </View>
+
         <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Sinopse</Text>
         <Text style={[styles.overview, { color: theme.textSecondary }]}>
           {movie.overview || 'Sinopse indisponível.'}
@@ -306,6 +385,27 @@ export function MovieDetailsScreen({ route }: Props) {
           Dados de filmes: TMDB. Disponibilidade em streaming: JustWatch.
         </Text>
       </View>
+
+      <AddToListModal
+        visible={isAddToListVisible}
+        movie={movie}
+        onClose={() => setIsAddToListVisible(false)}
+        onSaved={(listName, rated) =>
+          Alert.alert(
+            'Guardado',
+            rated
+              ? `"${movie.title}" adicionado à lista "${listName}" com a sua avaliação.`
+              : `"${movie.title}" adicionado à lista "${listName}".`
+          )
+        }
+      />
+
+      <RatingModal
+        visible={isRatingVisible}
+        movieTitle={movie.title}
+        onClose={() => setIsRatingVisible(false)}
+        onSubmit={handleSubmitTmdbRating}
+      />
     </ScrollView>
   );
 }
@@ -399,7 +499,26 @@ const styles = StyleSheet.create({
     gap: 8,
     borderRadius: 10,
     paddingVertical: 13,
+    marginBottom: Spacing.sm,
+  },
+  secondaryActionsRow: {
+    flexDirection: 'row',
+    gap: 10,
     marginBottom: Spacing.lg,
+  },
+  secondaryActionButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingVertical: 11,
+  },
+  secondaryActionText: {
+    fontSize: 13,
+    fontWeight: '700',
   },
   trailerText: {
     fontSize: 15,

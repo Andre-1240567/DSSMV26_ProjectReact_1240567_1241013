@@ -6,9 +6,11 @@ import {
   onSnapshot,
   orderBy,
   query,
+  QueryDocumentSnapshot,
   setDoc,
   Timestamp,
   Unsubscribe,
+  updateDoc,
 } from 'firebase/firestore';
 import { createMovieListEntity } from '../models/MovieListModel';
 import { MovieList, Rating, SavedMovie, WatchStatus } from '../types';
@@ -51,9 +53,27 @@ function parseRatingFromDoc(data: Record<string, unknown>, docId: string): Ratin
   return undefined;
 }
 
+function mapDocToSavedMovie(docSnap: QueryDocumentSnapshot): SavedMovie | null {
+  const data = docSnap.data() as Record<string, unknown>;
+  const title = typeof data.title === 'string' ? data.title.trim() : '';
+  if (!title) return null;
+
+  return {
+    internalId: typeof data.internalId === 'string' ? data.internalId : docSnap.id,
+    tmdbId: typeof data.tmdbId === 'number' ? data.tmdbId : 0,
+    title,
+    posterPath: typeof data.posterPath === 'string' && data.posterPath ? data.posterPath : null,
+    releaseYear: typeof data.releaseYear === 'number' ? data.releaseYear : 0,
+    overview: typeof data.overview === 'string' ? data.overview : '',
+    status: parseWatchStatus(data.status),
+    rating: parseRatingFromDoc(data, docSnap.id),
+    addedAt: parseFirestoreDate(data.createdAt),
+  };
+}
+
 /**
- * Cloud Firestore Service for Movie Lists & Profile Statistics (US2, US7).
- * Maintains full schema parity with ProjectDroid (`users/{uid}/lists/{listId}`).
+ * Cloud Firestore Service for Movie Lists, Saved Movies & Ratings (US2, US3, US7).
+ * Maintains full schema parity with ProjectDroid (`users/{uid}/lists/{listId}/movies/{internalId}`).
  */
 export const FirestoreService = {
   subscribeToUserLists(
@@ -111,6 +131,82 @@ export const FirestoreService = {
     await deleteDoc(listDocRef);
   },
 
+  subscribeToListMovies(
+    userId: string,
+    listId: string,
+    onSuccess: (movies: SavedMovie[]) => void,
+    onError?: (message: string) => void
+  ): Unsubscribe {
+    const moviesRef = collection(db, 'users', userId, 'lists', listId, 'movies');
+    const moviesQuery = query(moviesRef, orderBy('createdAt', 'desc'));
+
+    return onSnapshot(
+      moviesQuery,
+      (snapshot) => {
+        const movies: SavedMovie[] = [];
+        snapshot.forEach((docSnap) => {
+          const parsed = mapDocToSavedMovie(docSnap);
+          if (parsed) movies.push(parsed);
+        });
+        onSuccess(movies);
+      },
+      (error) => {
+        onError?.(error.message || 'Erro ao sincronizar filmes da lista.');
+      }
+    );
+  },
+
+  async addMovieToList(userId: string, listId: string, movie: SavedMovie): Promise<void> {
+    const movieDocRef = doc(db, 'users', userId, 'lists', listId, 'movies', movie.internalId);
+    const payload: Record<string, unknown> = {
+      internalId: movie.internalId,
+      tmdbId: movie.tmdbId,
+      title: movie.title,
+      releaseYear: movie.releaseYear,
+      overview: movie.overview ?? '',
+      status: movie.status ?? WatchStatus.PLAN_TO_WATCH,
+      posterPath: movie.posterPath ?? '',
+      createdAt: Timestamp.fromDate(new Date(movie.addedAt)),
+    };
+
+    if (movie.rating) {
+      payload.ratingScore = movie.rating.score;
+      payload.ratingComment = movie.rating.comment;
+      payload.ratingId = movie.rating.ratingId;
+    }
+
+    await setDoc(movieDocRef, payload);
+  },
+
+  async updateMovieRating(
+    userId: string,
+    listId: string,
+    internalId: string,
+    rating: Rating
+  ): Promise<void> {
+    const movieDocRef = doc(db, 'users', userId, 'lists', listId, 'movies', internalId);
+    await updateDoc(movieDocRef, {
+      ratingScore: rating.score,
+      ratingComment: rating.comment,
+      ratingId: rating.ratingId,
+    });
+  },
+
+  async updateMovieStatus(
+    userId: string,
+    listId: string,
+    internalId: string,
+    status: WatchStatus
+  ): Promise<void> {
+    const movieDocRef = doc(db, 'users', userId, 'lists', listId, 'movies', internalId);
+    await updateDoc(movieDocRef, { status });
+  },
+
+  async removeMovieFromList(userId: string, listId: string, internalId: string): Promise<void> {
+    const movieDocRef = doc(db, 'users', userId, 'lists', listId, 'movies', internalId);
+    await deleteDoc(movieDocRef);
+  },
+
   async getUserStatsData(
     userId: string
   ): Promise<{ listsCount: number; savedMovies: SavedMovie[] }> {
@@ -128,21 +224,8 @@ export const FirestoreService = {
     const savedMovies: SavedMovie[] = [];
     for (const moviesSnap of movieSnapshots) {
       moviesSnap.forEach((docSnap) => {
-        const data = docSnap.data() as Record<string, unknown>;
-        const title = typeof data.title === 'string' ? data.title.trim() : '';
-        if (!title) return;
-
-        savedMovies.push({
-          internalId: typeof data.internalId === 'string' ? data.internalId : docSnap.id,
-          tmdbId: typeof data.tmdbId === 'number' ? data.tmdbId : 0,
-          title,
-          posterPath: typeof data.posterPath === 'string' && data.posterPath ? data.posterPath : null,
-          releaseYear: typeof data.releaseYear === 'number' ? data.releaseYear : 0,
-          overview: typeof data.overview === 'string' ? data.overview : '',
-          status: parseWatchStatus(data.status),
-          rating: parseRatingFromDoc(data, docSnap.id),
-          addedAt: parseFirestoreDate(data.createdAt),
-        });
+        const parsed = mapDocToSavedMovie(docSnap);
+        if (parsed) savedMovies.push(parsed);
       });
     }
 
