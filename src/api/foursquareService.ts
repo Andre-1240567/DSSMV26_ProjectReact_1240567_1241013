@@ -7,6 +7,8 @@ const API_VERSION = '2025-06-17';
 /** Foursquare "Movie Theater" category (includes indie theaters and drive-ins). */
 const MOVIE_THEATER_CATEGORY_ID = '4bf58dd8d48988d17f941735';
 const RESULT_LIMIT = 20;
+/** Free (Pro) fields only: website, tel and date_refreshed feed the quality filter. */
+const FIELDS = 'fsq_place_id,name,latitude,longitude,distance,location,website,tel,date_refreshed';
 
 export class FoursquareError extends Error {
   constructor(message: string, readonly status?: number) {
@@ -33,6 +35,7 @@ export const FoursquareService = {
       fsq_category_ids: MOVIE_THEATER_CATEGORY_ID,
       sort: 'DISTANCE',
       limit: String(RESULT_LIMIT),
+      fields: FIELDS,
     });
 
     let response: Response;
