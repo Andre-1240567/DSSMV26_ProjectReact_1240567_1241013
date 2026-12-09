@@ -34,6 +34,7 @@ function MainTabs() {
 
   return (
     <Tab.Navigator
+      initialRouteName="SearchTab"
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarStyle: {
