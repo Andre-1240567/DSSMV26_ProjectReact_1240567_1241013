@@ -32,6 +32,14 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "O CineTrack usa a sua localização para encontrar cinemas próximos."
+        }
+      ]
+    ]
   }
 }

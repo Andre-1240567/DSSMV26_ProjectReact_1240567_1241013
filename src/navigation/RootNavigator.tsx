@@ -7,12 +7,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../contexts/AuthContext';
 import { LoginScreen } from '../screens/LoginScreen';
 import { RegisterScreen } from '../screens/RegisterScreen';
+import { CinemasScreen } from '../screens/CinemasScreen';
 import { ListsScreen } from '../screens/ListsScreen';
 import { ListDetailsScreen } from '../screens/ListDetailsScreen';
 import { MovieDetailsScreen } from '../screens/MovieDetailsScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { SearchScreen } from '../screens/SearchScreen';
-import { PlaceholderScreen } from '../screens/PlaceholderScreen';
 import { AuthStackParamList, MainTabParamList, RootStackParamList } from '../types';
 import { useAppTheme, usePreferences } from '../contexts/PreferencesContext';
 
@@ -26,15 +26,6 @@ function AuthNavigator() {
       <AuthStack.Screen name="Login" component={LoginScreen} />
       <AuthStack.Screen name="Register" component={RegisterScreen} />
     </AuthStack.Navigator>
-  );
-}
-
-function CinemasPlaceholder() {
-  return (
-    <PlaceholderScreen
-      title="Cinemas Próximos"
-      subtitle="US5 — Geolocalização GPS e Foursquare Places API (em desenvolvimento)."
-    />
   );
 }
 
@@ -64,7 +55,7 @@ function MainTabs() {
     >
       <Tab.Screen name="ListsTab" component={ListsScreen} options={{ title: 'Listas' }} />
       <Tab.Screen name="SearchTab" component={SearchScreen} options={{ title: 'Pesquisar' }} />
-      <Tab.Screen name="CinemasTab" component={CinemasPlaceholder} options={{ title: 'Cinemas' }} />
+      <Tab.Screen name="CinemasTab" component={CinemasScreen} options={{ title: 'Cinemas' }} />
       <Tab.Screen name="ProfileTab" component={ProfileScreen} options={{ title: 'Perfil' }} />
     </Tab.Navigator>
   );
