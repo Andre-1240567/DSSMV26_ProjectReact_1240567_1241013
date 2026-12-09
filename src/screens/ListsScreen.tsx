@@ -15,9 +15,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { FirestoreService } from '../api/firestoreService';
 import { CreateListModal } from '../components/CreateListModal';
 import { ListCard } from '../components/ListCard';
+import { ShakeSuggestionModal } from '../components/ShakeSuggestionModal';
 import { Spacing } from '../constants/theme';
 import { useAuth } from '../contexts/AuthContext';
-import { MovieList, RootStackParamList } from '../types';
+import { useShakeToSuggest } from '../hooks/useShakeToSuggest';
+import { Movie, MovieList, RootStackParamList } from '../types';
 import { useAppTheme } from '../contexts/PreferencesContext';
 
 /**
@@ -32,6 +34,7 @@ export function ListsScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isCreateModalVisible, setIsCreateModalVisible] = useState(false);
+  const shake = useShakeToSuggest();
 
   useEffect(() => {
     if (!user?.userId) {
@@ -96,6 +99,11 @@ export function ListsScreen() {
     });
   };
 
+  const handleOpenSuggestion = (movie: Movie) => {
+    shake.close();
+    navigation.navigate('MovieDetails', { movieId: movie.id, title: movie.title });
+  };
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
       <View style={styles.header}>
@@ -105,7 +113,18 @@ export function ListsScreen() {
           <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
             Olá, {user?.name || user?.email}
           </Text>
+          <Text style={[styles.shakeHint, { color: theme.textMuted }]}>
+            Agite o telemóvel para receber uma sugestão de filme.
+          </Text>
         </View>
+        <Pressable
+          onPress={() => void shake.suggest()}
+          hitSlop={10}
+          style={[styles.suggestButton, { backgroundColor: theme.surfaceVariant }]}
+          accessibilityLabel="Sugerir um filme aleatório"
+        >
+          <Ionicons name="shuffle" size={22} color={theme.primary} />
+        </Pressable>
       </View>
 
       {errorMessage ? (
@@ -159,6 +178,16 @@ export function ListsScreen() {
         onClose={() => setIsCreateModalVisible(false)}
         onCreate={handleCreateList}
       />
+
+      <ShakeSuggestionModal
+        visible={shake.isModalVisible}
+        status={shake.status}
+        movie={shake.suggestion}
+        error={shake.error}
+        onClose={shake.close}
+        onAnother={() => void shake.suggest()}
+        onOpenDetails={handleOpenSuggestion}
+      />
     </SafeAreaView>
   );
 }
@@ -187,6 +216,17 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 13,
     marginTop: 2,
+  },
+  shakeHint: {
+    fontSize: 12,
+    marginTop: 4,
+  },
+  suggestButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   errorBanner: {
     marginHorizontal: Spacing.lg,
