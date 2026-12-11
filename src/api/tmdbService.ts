@@ -9,6 +9,8 @@ import {
   TmdbVideosResponseDto,
   TmdbWatchProvidersResponseDto,
 } from '../models/TmdbMapper';
+import { RegionOption } from '../constants/preferences';
+import { toRegionOptions, TmdbRegionsResponseDto } from '../models/RegionOptions';
 import { Movie, UserPreferences, WatchProvider } from '../types';
 
 const API_KEY = process.env.EXPO_PUBLIC_TMDB_API_KEY ?? '';
@@ -190,6 +192,12 @@ export const TmdbService = {
       signal
     );
     return TmdbMapper.selectOfficialTrailerKey(dto.results);
+  },
+
+  /** Countries with streaming data on TMDB, with Portuguese names (US8 region picker). */
+  async getWatchRegions(signal?: AbortSignal): Promise<RegionOption[]> {
+    const dto = await request<TmdbRegionsResponseDto>('/watch/providers/regions', {}, signal);
+    return toRegionOptions(dto);
   },
 
   async getWatchProviders(movieId: number, region: string, signal?: AbortSignal): Promise<WatchProvider[]> {

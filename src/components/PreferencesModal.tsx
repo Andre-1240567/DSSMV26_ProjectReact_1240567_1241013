@@ -10,7 +10,8 @@ import {
   Text,
   View,
 } from 'react-native';
-import { REGION_OPTIONS, STREAMING_PROVIDER_OPTIONS } from '../constants/preferences';
+import { TmdbService } from '../api/tmdbService';
+import { RegionOption, REGION_OPTIONS, STREAMING_PROVIDER_OPTIONS } from '../constants/preferences';
 import { Spacing, ThemeColors } from '../constants/theme';
 import { useAppTheme, usePreferences } from '../contexts/PreferencesContext';
 import {
@@ -18,6 +19,7 @@ import {
   ShakeSensitivity,
   UserPreferencesModel,
 } from '../models/UserPreferencesModel';
+import { searchRegions } from '../models/RegionOptions';
 import { UserPreferences } from '../types';
 import { FormInput } from './FormInput';
 import { PrimaryButton } from './PrimaryButton';
@@ -102,6 +104,9 @@ function Chip({ label, selected, onPress, theme }: ChipProps) {
   );
 }
 
+/** TMDB regions, fetched once per app session; the short built-in list is used offline. */
+let cachedRegionOptions: RegionOption[] | null = null;
+
 /**
  * Preferences editor (US8 - View). Delegates validation and persistence to PreferencesContext.
  */
@@ -112,12 +117,30 @@ export function PreferencesModal({ visible, onClose }: PreferencesModalProps) {
   const [draft, setDraft] = useState<PreferencesDraft>(() => toDraft(preferences));
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [regionOptions, setRegionOptions] = useState<ReadonlyArray<RegionOption>>(
+    cachedRegionOptions ?? REGION_OPTIONS
+  );
+  const [regionQuery, setRegionQuery] = useState('');
+
+  useEffect(() => {
+    if (!visible || cachedRegionOptions) return;
+    const controller = new AbortController();
+    TmdbService.getWatchRegions(controller.signal)
+      .then((options) => {
+        if (options.length === 0) return;
+        cachedRegionOptions = options;
+        setRegionOptions(options);
+      })
+      .catch(() => undefined); // keep the built-in list
+    return () => controller.abort();
+  }, [visible]);
 
   // Start from the saved values each time the modal opens (discarding cancelled edits).
   useEffect(() => {
     if (visible) {
       setDraft(toDraft(preferences));
       setError(null);
+      setRegionQuery('');
     }
   }, [visible, preferences]);
 
@@ -133,6 +156,18 @@ export function PreferencesModal({ visible, onClose }: PreferencesModalProps) {
         : [...current.streamingProviders, id],
     }));
   };
+
+  const regionLabel = (code: string) => regionOptions.find((option) => option.code === code)?.label ?? code;
+
+  // Empty search: the shortcut countries plus the selected one if it is not among them.
+  const visibleRegions: RegionOption[] = regionQuery.trim()
+    ? searchRegions(regionOptions, regionQuery)
+    : [
+        ...REGION_OPTIONS,
+        ...(REGION_OPTIONS.some((option) => option.code === draft.defaultRegion)
+          ? []
+          : [{ code: draft.defaultRegion, label: regionLabel(draft.defaultRegion) }]),
+      ];
 
   const handleClose = () => {
     if (isSaving) return;
@@ -193,16 +228,30 @@ export function PreferencesModal({ visible, onClose }: PreferencesModalProps) {
             </View>
 
             <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>Região de streaming</Text>
+            <FormInput
+              label={`Selecionada: ${regionLabel(draft.defaultRegion)}`}
+              placeholder="Pesquisar país (ex.: Japão)"
+              value={regionQuery}
+              onChangeText={setRegionQuery}
+              autoCorrect={false}
+              editable={!isSaving}
+            />
             <View style={styles.chipRow}>
-              {REGION_OPTIONS.map((region) => (
+              {visibleRegions.map((region) => (
                 <Chip
                   key={region.code}
-                  label={`${region.code} · ${region.label}`}
+                  label={`${region.label} (${region.code})`}
                   selected={draft.defaultRegion === region.code}
-                  onPress={() => update('defaultRegion', region.code)}
+                  onPress={() => {
+                    update('defaultRegion', region.code);
+                    setRegionQuery('');
+                  }}
                   theme={theme}
                 />
               ))}
+              {visibleRegions.length === 0 ? (
+                <Text style={[styles.noMatches, { color: theme.textMuted }]}>Nenhum país encontrado.</Text>
+              ) : null}
             </View>
 
             <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>
@@ -362,6 +411,10 @@ const styles = StyleSheet.create({
   chipText: {
     fontSize: 13,
     fontWeight: '600',
+  },
+  noMatches: {
+    fontSize: 13,
+    paddingVertical: 8,
   },
   inputRow: {
     flexDirection: 'row',

@@ -20,7 +20,7 @@ export const Config = {
     tmdbBaseUrl: 'https://api.themoviedb.org/3',
     tmdbImageBaseUrl: 'https://image.tmdb.org/t/p/w500',
     tmdbBackdropBaseUrl: 'https://image.tmdb.org/t/p/original',
-    foursquareBaseUrl: 'https://api.foursquare.com/v3/places',
+    foursquareBaseUrl: 'https://places-api.foursquare.com',
   },
   storageKeys: {
     favorites: '@cinetrack_favorites',

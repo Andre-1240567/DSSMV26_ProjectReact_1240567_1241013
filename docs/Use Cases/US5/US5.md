@@ -10,7 +10,7 @@ Como utilizador do **CineTrackReact**, pretendo localizar salas de cinema próxi
 ## 2. Critérios de Aceitação (Acceptance Criteria)
 * **AC01 — Permissões de Localização em Runtime (`expo-location`):** Solicitar permissão em primeiro plano com `Location.requestForegroundPermissionsAsync()`. Se negada, apresentar ecrã explicativo com botão para tentar novamente ou abrir definições (`Linking.openSettings()`), sem bloquear a app.
 * **AC02 — Leitura de Coordenadas GPS:** Obter latitude e longitude via `Location.getCurrentPositionAsync()` encapsulado no custom hook `useLocation.ts`.
-* **AC03 — Integração REST com Foursquare Places API:** Consultar `GET /places/search` (`categories=10024`, `ll=lat,lon`, `radius=cinemaRadiusKm * 1000`, `sort=DISTANCE`, `limit=20`) com cabeçalho `Authorization: Bearer <EXPO_PUBLIC_FOURSQUARE_API_KEY>` e `X-Places-Api-Version: 2025-06-17`.
+* **AC03 — Integração REST com Foursquare Places API:** Consultar `GET https://places-api.foursquare.com/places/search` (`fsq_category_ids=4bf58dd8d48988d17f941735`, categoria *Movie Theater* da API atual, equivalente ao antigo `categories=10024`; `ll=lat,lon`, `radius=cinemaRadiusKm * 1000`, `sort=DISTANCE`, `limit=20`) com cabeçalho `Authorization: Bearer <EXPO_PUBLIC_FOURSQUARE_API_KEY>` e `X-Places-Api-Version: 2025-06-17`.
 * **AC04 — Mapa Interativo OpenStreetMap (Leaflet / WebView ou `react-native-maps`):**
   * Centrar nas coordenadas GPS do utilizador;
   * Desenhar marcador de utilizador + circunferência translúcida azul correspondente ao raio das preferências;
