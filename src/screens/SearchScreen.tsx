@@ -11,11 +11,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { FirestoreService } from '../api/firestoreService';
 import { isAbortError, TmdbService } from '../api/tmdbService';
 import { MovieCard } from '../components/MovieCard';
 import { Spacing } from '../constants/theme';
+import { useAuth } from '../contexts/AuthContext';
 import { useAppTheme, usePreferences } from '../contexts/PreferencesContext';
 import { Movie, RootStackParamList } from '../types';
 
@@ -40,6 +42,24 @@ export function SearchScreen() {
   const theme = useAppTheme();
   const { preferences } = usePreferences();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { user } = useAuth();
+  const [listMembership, setListMembership] = useState<Record<number, string[]>>({});
+
+  // Refreshed on every focus so a movie added to a list shows its pill on return.
+  useFocusEffect(
+    useCallback(() => {
+      if (!user?.userId) return;
+      let isActive = true;
+      FirestoreService.getMovieListMembership(user.userId)
+        .then((membership) => {
+          if (isActive) setListMembership(membership);
+        })
+        .catch(() => undefined); // pills are optional; search keeps working
+      return () => {
+        isActive = false;
+      };
+    }, [user?.userId])
+  );
 
   const [query, setQuery] = useState('');
   /** Debounced (or explicitly submitted) term that actually triggers a request. */
@@ -258,7 +278,10 @@ export function SearchScreen() {
       <FlatList
         data={status === 'error' ? [] : movies}
         keyExtractor={(movie) => String(movie.id)}
-        renderItem={({ item }) => <MovieCard movie={item} onPress={openMovie} />}
+        renderItem={({ item }) => (
+          <MovieCard movie={item} onPress={openMovie} listNames={listMembership[item.id]} />
+        )}
+        extraData={listMembership}
         ListEmptyComponent={renderEmpty}
         ListFooterComponent={
           isLoadingMore ? <ActivityIndicator style={styles.footer} color={theme.primary} /> : undefined

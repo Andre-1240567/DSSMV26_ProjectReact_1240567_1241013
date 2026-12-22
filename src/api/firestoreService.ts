@@ -14,6 +14,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
+import { buildListMembership } from '../models/ListMembership';
 import { createMovieListEntity } from '../models/MovieListModel';
 import { MovieList, Rating, SavedMovie, WatchStatus } from '../types';
 import { db } from './firebaseConfig';
@@ -234,6 +235,22 @@ export const FirestoreService = {
       if (copy.ref.path !== movieDocRef.path) batch.update(copy.ref, ratingFields(rating));
     }
     await batch.commit();
+  },
+
+  /** TMDB id to the names of the user's lists containing that movie (search pills). */
+  async getMovieListMembership(userId: string): Promise<Record<number, string[]>> {
+    const listsSnap = await getDocs(collection(db, 'users', userId, 'lists'));
+    const lists = await Promise.all(
+      listsSnap.docs.map(async (listDoc) => {
+        const moviesSnap = await getDocs(collection(db, 'users', userId, 'lists', listDoc.id, 'movies'));
+        const name = (listDoc.data() as { name?: string }).name?.trim() || 'Lista';
+        return {
+          listName: name,
+          tmdbIds: moviesSnap.docs.map((movieDoc) => (movieDoc.data() as { tmdbId?: number }).tmdbId ?? 0),
+        };
+      })
+    );
+    return buildListMembership(lists);
   },
 
   /** True if the TMDB movie is still saved in at least one of the user's lists. */
