@@ -11,6 +11,8 @@ import {
   Timestamp,
   Unsubscribe,
   updateDoc,
+  where,
+  writeBatch,
 } from 'firebase/firestore';
 import { createMovieListEntity } from '../models/MovieListModel';
 import { MovieList, Rating, SavedMovie, WatchStatus } from '../types';
@@ -69,6 +71,26 @@ function mapDocToSavedMovie(docSnap: QueryDocumentSnapshot): SavedMovie | null {
     rating: parseRatingFromDoc(data, docSnap.id),
     addedAt: parseFirestoreDate(data.createdAt),
   };
+}
+
+/**
+ * Every copy of a TMDB movie across the user's lists. Each list stores its own
+ * copy, so ratings must be written to all of them to stay in sync.
+ */
+async function findMovieCopies(userId: string, tmdbId: number): Promise<QueryDocumentSnapshot[]> {
+  const listsSnap = await getDocs(collection(db, 'users', userId, 'lists'));
+  const snapshots = await Promise.all(
+    listsSnap.docs.map((listDoc) =>
+      getDocs(
+        query(collection(db, 'users', userId, 'lists', listDoc.id, 'movies'), where('tmdbId', '==', tmdbId))
+      )
+    )
+  );
+  return snapshots.flatMap((snap) => snap.docs);
+}
+
+function ratingFields(rating: Rating): Record<string, unknown> {
+  return { ratingScore: rating.score, ratingComment: rating.comment, ratingId: rating.ratingId };
 }
 
 /**
@@ -156,6 +178,10 @@ export const FirestoreService = {
     );
   },
 
+  /**
+   * Adds a movie to a list. If it was added with a rating, the rating is copied to the
+   * same movie in other lists; otherwise it inherits an existing rating from them.
+   */
   async addMovieToList(userId: string, listId: string, movie: SavedMovie): Promise<void> {
     const movieDocRef = doc(db, 'users', userId, 'lists', listId, 'movies', movie.internalId);
     const payload: Record<string, unknown> = {
@@ -170,26 +196,49 @@ export const FirestoreService = {
     };
 
     if (movie.rating) {
-      payload.ratingScore = movie.rating.score;
-      payload.ratingComment = movie.rating.comment;
-      payload.ratingId = movie.rating.ratingId;
+      Object.assign(payload, ratingFields(movie.rating));
+    } else if (movie.tmdbId > 0) {
+      const existing = (await findMovieCopies(userId, movie.tmdbId))
+        .map((copy) => parseRatingFromDoc(copy.data() as Record<string, unknown>, copy.id))
+        .find((rating): rating is Rating => rating !== undefined);
+      if (existing) Object.assign(payload, ratingFields(existing));
     }
 
     await setDoc(movieDocRef, payload);
+
+    if (movie.rating && movie.tmdbId > 0) {
+      await this.updateMovieRating(userId, listId, movie, movie.rating);
+    }
   },
 
+  /**
+   * Saves a rating on this movie and on every copy of the same TMDB movie in the
+   * user's other lists, in one atomic batch. Movies without a TMDB id (added
+   * manually) only update their own document.
+   */
   async updateMovieRating(
     userId: string,
     listId: string,
-    internalId: string,
+    movie: Pick<SavedMovie, 'internalId' | 'tmdbId'>,
     rating: Rating
   ): Promise<void> {
-    const movieDocRef = doc(db, 'users', userId, 'lists', listId, 'movies', internalId);
-    await updateDoc(movieDocRef, {
-      ratingScore: rating.score,
-      ratingComment: rating.comment,
-      ratingId: rating.ratingId,
-    });
+    const movieDocRef = doc(db, 'users', userId, 'lists', listId, 'movies', movie.internalId);
+    if (movie.tmdbId <= 0) {
+      await updateDoc(movieDocRef, ratingFields(rating));
+      return;
+    }
+
+    const batch = writeBatch(db);
+    batch.update(movieDocRef, ratingFields(rating));
+    for (const copy of await findMovieCopies(userId, movie.tmdbId)) {
+      if (copy.ref.path !== movieDocRef.path) batch.update(copy.ref, ratingFields(rating));
+    }
+    await batch.commit();
+  },
+
+  /** True if the TMDB movie is still saved in at least one of the user's lists. */
+  async isMovieInAnyList(userId: string, tmdbId: number): Promise<boolean> {
+    return (await findMovieCopies(userId, tmdbId)).length > 0;
   },
 
   async updateMovieStatus(
