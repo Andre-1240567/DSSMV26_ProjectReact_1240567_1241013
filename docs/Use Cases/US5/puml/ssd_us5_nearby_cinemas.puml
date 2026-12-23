@@ -29,7 +29,7 @@ else [Permission Granted]
     deactivate GPS
 
     System -> System : read cinemaRadiusKm from PreferencesContext
-    System -> FSQ : GET /places/search (ll, radius, categories=10024)
+    System -> FSQ : GET /places/search (ll, radius, fsq_category_ids=Movie Theater)
     activate FSQ
     FSQ --> System : 200 OK (Cinema[])
     deactivate FSQ

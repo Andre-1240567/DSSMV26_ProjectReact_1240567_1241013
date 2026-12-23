@@ -82,7 +82,7 @@ UC03 ..> TMDB : submits/deletes guest rating
 UC06 ..> TMDB : prefetches top-rated movies (Discover)
 UC10 ..> TMDB : fetches YouTube trailer key
 
-UC05 ..> FSQ : queries nearby cinemas (cat 10024)
+UC05 ..> FSQ : queries nearby cinemas (Movie Theater category)
 UC05 ..> Sensors : reads GPS coordinates (expo-location)
 UC06 ..> Sensors : monitors accelerometer & triggers haptics
 

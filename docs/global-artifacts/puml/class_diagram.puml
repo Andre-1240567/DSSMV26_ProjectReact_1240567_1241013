@@ -151,6 +151,64 @@ package "src/types & src/models (Domain Layer - Pure TypeScript)" {
         + {static} validateRatingScore(score : number) : number
         + {static} validatePreferences(prefs : UserPreferences) : UserPreferences
     }
+
+    class TmdbMapper <<utility>> {
+        + {static} toMovie(dto : TmdbMovieDto) : Movie
+        + {static} toMoviePage(dto : TmdbPagedResponseDto) : MoviePage
+        + {static} toWatchProviders(dto : TmdbWatchProvidersResponseDto, region : string) : WatchProvider[]
+        + {static} selectOfficialTrailerKey(videos : TmdbVideoDto[]) : string | null
+        + {static} buildDiscoverParams(prefs : UserPreferences, page : number) : Record<string, string>
+    }
+
+    class TrailerLinks <<module>> {
+        + buildYouTubeAppUrl(videoKey : string, platform : string) : string
+        + buildYouTubeWebUrl(videoKey : string) : string
+    }
+
+    class ListMembership <<module>> {
+        + buildListMembership(lists : ListContents[]) : Record<number, string[]>
+        + visibleListPills(names : string[], max : number) : { shown, hiddenCount }
+    }
+
+    class RegionOptions <<module>> {
+        + toRegionOptions(dto : TmdbRegionsResponseDto) : RegionOption[]
+        + searchRegions(options : RegionOption[], query : string, limit : number) : RegionOption[]
+    }
+
+    class FoursquareMapper <<utility>> {
+        + {static} toCinema(dto : FsqPlaceDto, origin : Coordinates) : Cinema | null
+        + {static} toCinemas(dto : FsqSearchResponseDto, origin : Coordinates, now : Date) : Cinema[]
+        .. module functions ..
+        + isLikelyNotACinema(dto : FsqPlaceDto, now : Date) : boolean
+        + distanceInMeters(from : Coordinates, to : Coordinates) : number
+        + formatDistance(meters : number) : string
+    }
+
+    class DirectionsLinks <<module>> {
+        + buildNativeMapsUrl(cinema : Cinema, platform : string) : string
+        + buildWebMapsUrl(cinema : Cinema) : string
+    }
+
+    class ShakeDetector {
+        - threshold : number
+        - peaksRequired : number = 2
+        - windowMs : number = 900
+        - cooldownMs : number = 1200
+        --
+        + setThreshold(threshold : number) : void
+        + reset() : void
+        + onSample(x : number, y : number, z : number, timestampMs : number) : boolean
+    }
+
+    class MovieSuggestionPool {
+        + remainingUnseen : number
+        + nextPage : number | null
+        + needsPrefetch : boolean
+        --
+        + addPage(page : MoviePage) : void
+        + pickRandom(random : () => number) : Movie | null
+        + reset() : void
+    }
 }
 
 package "src/api (Infrastructure & Network Services)" {
@@ -166,7 +224,11 @@ package "src/api (Infrastructure & Network Services)" {
         + deleteList(userId : string, listId : string) : Promise<void>
         + subscribeToListMovies(userId : string, listId : string, cb : Callback) : Unsubscribe
         + addMovieToList(userId : string, listId : string, movie : SavedMovie) : Promise<void>
-        + updateMovieRating(userId : string, listId : string, movieId : string, rating : Rating) : Promise<void>
+        + updateMovieRating(userId : string, listId : string, movie : SavedMovie, rating : Rating) : Promise<void>
+        + updateMovieStatus(userId : string, listId : string, internalId : string, status : WatchStatus) : Promise<void>
+        + getMovieListMembership(userId : string) : Promise<Record<number, string[]>>
+        + isMovieInAnyList(userId : string, tmdbId : number) : Promise<boolean>
+        + getUserStatsData(userId : string) : Promise<StatsData>
         + removeMovieFromList(userId : string, listId : string, movieId : string) : Promise<void>
     }
 
@@ -174,13 +236,14 @@ package "src/api (Infrastructure & Network Services)" {
         + searchMovies(query : string) : Promise<Movie[]>
         + getWatchProviders(tmdbId : number, region : string) : Promise<WatchProvider[]>
         + getOfficialTrailerKey(tmdbId : number) : Promise<string | null>
+        + getWatchRegions() : Promise<RegionOption[]>
         + discoverMovies(prefs : UserPreferences, page : number) : Promise<Movie[]>
         + submitGuestRating(tmdbId : number, score : number) : Promise<void>
         + deleteGuestRating(tmdbId : number) : Promise<void>
     }
 
     class FoursquareService {
-        + searchNearbyCinemas(lat : number, lon : number, radiusMeters : number) : Promise<Cinema[]>
+        + searchNearbyCinemas(origin : Coordinates, radiusKm : number, signal? : AbortSignal) : Promise<Cinema[]>
     }
 
     class PreferencesStorage {
@@ -211,8 +274,17 @@ package "src/contexts & src/hooks (Controllers)" {
 
     class useShakeDetector <<hook>> {
         + enabled : boolean
-        + thresholdG : number
+        + threshold : number
         + onShake : () => void
+    }
+
+    class useShakeToSuggest <<hook>> {
+        + isModalVisible : boolean
+        + suggestion : Movie | null
+        + status : SuggestionStatus
+        + error : string | null
+        + suggest() : Promise<void>
+        + close() : void
     }
 }
 
@@ -237,6 +309,15 @@ PreferencesContext --> PreferencesStorage
 AuthService ..> DomainValidator
 FirestoreService ..> DomainValidator
 TmdbService ..> UserPreferences
-FoursquareService ..> Cinema
+FoursquareService ..> FoursquareMapper : maps DTOs
+FoursquareMapper ..> Cinema : creates
+DirectionsLinks ..> Cinema
+TmdbService ..> TmdbMapper : maps DTOs
+TmdbService ..> RegionOptions
+FirestoreService ..> ListMembership
+useShakeDetector --> ShakeDetector : feeds samples
+useShakeToSuggest --> useShakeDetector
+useShakeToSuggest --> MovieSuggestionPool
+useShakeToSuggest ..> TmdbService : discoverMovies
 
 @enduml

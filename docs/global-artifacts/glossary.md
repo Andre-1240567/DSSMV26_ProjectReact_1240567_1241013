@@ -42,9 +42,9 @@ Este glossário estabelece a terminologia oficial do projeto **CineTrackReact** 
 | :--- | :--- |
 | **Firebase JS SDK** | Cliente oficial JavaScript para `firebase/auth` e `firebase/firestore`, partilhando o mesmo backend Cloud do *ProjectDroid*. |
 | **TMDB API v3** | API REST para pesquisa de filmes, provedores de streaming (`/watch/providers`), trailers (`/videos`), Discover e *Guest Rating* (`POST`/`DELETE`). |
-| **Foursquare Places API** | Pesquisa geoespacial de salas de cinema (`categories=10024`) autenticada via Bearer Token e cabeçalho `X-Places-Api-Version`. |
+| **Foursquare Places API** | Pesquisa geoespacial de salas de cinema (categoria *Movie Theater*, `fsq_category_ids=4bf58dd8d48988d17f941735`) autenticada via Bearer Token e cabeçalho `X-Places-Api-Version`. |
 | **`expo-location`** | Módulo Expo para pedido de permissões em tempo de execução (`requestForegroundPermissionsAsync`) e leitura de coordenadas GPS (`getCurrentPositionAsync`). |
 | **`expo-sensors` (`Accelerometer`)** | Módulo Expo para leitura contínua dos eixos $(x, y, z)$ da aceleração em múltiplos de $g$ ($g_0 \approx 9.81\text{ m/s}^2$) com deteção multi-pico e cooldown. |
 | **`expo-haptics`** | Módulo Expo que fornece feedback tátil nativo ao reconhecer o gesto *Shake to Suggest*. |
-| **Mapa Interativo (Leaflet / OSM)** | Renderização OpenStreetMap em componente nativo (`react-native-webview` com Leaflet ou `react-native-maps`), suportando marcadores e circunferência de raio sem dependência de faturação Google Cloud. |
+| **Mapa Interativo (`react-native-maps`)** | Componente que apresenta o mapa nativo de cada plataforma (Google Maps no Android, Apple Maps no iOS), com marcador do utilizador, circunferência do raio de pesquisa e marcadores clicáveis dos cinemas. |
 | **Jest & TypeScript (`tsc --noEmit`)** | Validação estática de tipos (`strict: true`) e testes unitários à camada pura de domínio (`src/models/`). |
