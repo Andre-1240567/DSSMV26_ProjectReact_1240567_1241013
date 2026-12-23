@@ -1,6 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { ShareService } from '../api/shareService';
 import { TmdbService } from '../api/tmdbService';
 import { Spacing } from '../constants/theme';
 import { useAppTheme } from '../contexts/PreferencesContext';
@@ -95,6 +96,15 @@ export function ShakeSuggestionModal({
           <View style={styles.header}>
             <Ionicons name="shuffle" size={20} color={theme.primary} />
             <Text style={[styles.title, { color: theme.textPrimary }]}>Sugestão para hoje</Text>
+            {status === 'ready' && movie ? (
+              <Pressable
+                onPress={() => void ShareService.shareMovie(movie)}
+                hitSlop={10}
+                accessibilityLabel={`Partilhar ${movie.title}`}
+              >
+                <Ionicons name="share-social-outline" size={20} color={theme.textSecondary} />
+              </Pressable>
+            ) : null}
             <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Fechar sugestão">
               <Ionicons name="close" size={22} color={theme.textSecondary} />
             </Pressable>

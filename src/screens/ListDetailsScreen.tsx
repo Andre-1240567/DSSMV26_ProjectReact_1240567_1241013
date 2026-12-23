@@ -120,7 +120,7 @@ export function ListDetailsScreen({ route, navigation }: Props) {
     }
 
     const rating = createRatingEntity(score, comment, ratingTarget.rating?.ratingId);
-    await FirestoreService.updateMovieRating(user.userId, listId, ratingTarget.internalId, rating);
+    await FirestoreService.updateMovieRating(user.userId, listId, ratingTarget, rating);
 
     if (ratingTarget.tmdbId > 0) {
       try {
@@ -161,8 +161,12 @@ export function ListDetailsScreen({ route, navigation }: Props) {
           onPress: async () => {
             try {
               await FirestoreService.removeMovieFromList(user.userId, listId, movie.internalId);
+              // Keep the TMDB rating while the movie is still rated in another list.
               if (movie.tmdbId > 0 && movie.rating) {
-                void TmdbService.deleteGuestRating(movie.tmdbId).catch(() => undefined);
+                const userId = user.userId;
+                void FirestoreService.isMovieInAnyList(userId, movie.tmdbId)
+                  .then((stillSaved) => (stillSaved ? undefined : TmdbService.deleteGuestRating(movie.tmdbId)))
+                  .catch(() => undefined);
               }
             } catch (err) {
               const msg = err instanceof Error ? err.message : 'Erro ao remover filme.';

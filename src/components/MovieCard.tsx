@@ -4,20 +4,24 @@ import { Ionicons } from '@expo/vector-icons';
 import { TmdbService } from '../api/tmdbService';
 import { Spacing } from '../constants/theme';
 import { useAppTheme } from '../contexts/PreferencesContext';
+import { visibleListPills } from '../models/ListMembership';
 import { TmdbMapper } from '../models/TmdbMapper';
 import { Movie } from '../types';
 
 interface MovieCardProps {
   movie: Movie;
   onPress: (movie: Movie) => void;
+  /** Names of the user's lists that already contain this movie. */
+  listNames?: string[];
 }
 
 /**
  * TMDB search result row for FlatList (View Layer - US4 AC04).
  * Memoized so FlatList re-renders only the rows whose movie changed.
  */
-function MovieCardComponent({ movie, onPress }: MovieCardProps) {
+function MovieCardComponent({ movie, onPress, listNames = [] }: MovieCardProps) {
   const theme = useAppTheme();
+  const pills = visibleListPills(listNames);
   const posterUrl = TmdbService.imageUrl(movie.posterPath);
   const year = TmdbMapper.releaseYear(movie.releaseDate);
 
@@ -54,7 +58,24 @@ function MovieCardComponent({ movie, onPress }: MovieCardProps) {
             </View>
           ) : null}
         </View>
-        <Text style={[styles.overview, { color: theme.textMuted }]} numberOfLines={3}>
+        {pills.shown.length > 0 ? (
+          <View style={styles.pills} accessibilityLabel={`Já nas listas: ${listNames.join(', ')}`}>
+            {pills.shown.map((name) => (
+              <View key={name} style={[styles.pill, { backgroundColor: theme.surfaceVariant }]}>
+                <Ionicons name="albums-outline" size={11} color={theme.primary} />
+                <Text style={[styles.pillText, { color: theme.textSecondary }]} numberOfLines={1}>
+                  {name}
+                </Text>
+              </View>
+            ))}
+            {pills.hiddenCount > 0 ? (
+              <View style={[styles.pill, { backgroundColor: theme.surfaceVariant }]}>
+                <Text style={[styles.pillText, { color: theme.textSecondary }]}>+{pills.hiddenCount}</Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+        <Text style={[styles.overview, { color: theme.textMuted }]} numberOfLines={pills.shown.length > 0 ? 2 : 3}>
           {movie.overview || 'Sinopse indisponível.'}
         </Text>
       </View>
@@ -107,6 +128,25 @@ const styles = StyleSheet.create({
   meta: {
     fontSize: 13,
     fontWeight: '500',
+  },
+  pills: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 6,
+  },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    maxWidth: 140,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  pillText: {
+    fontSize: 11,
+    fontWeight: '600',
   },
   overview: {
     fontSize: 12,

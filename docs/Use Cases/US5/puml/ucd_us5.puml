@@ -37,6 +37,6 @@ UC_Map <.. UC_Nav : <<extend>>
 
 UC_Perm ..> GPS : requestForegroundPermissionsAsync
 UC_Search ..> GPS : getCurrentPositionAsync
-UC_Search ..> FSQ : GET /places/search (categories=10024)
+UC_Search ..> FSQ : GET /places/search (fsq_category_ids=Movie Theater)
 UC_Nav ..> Maps : Linking.openURL("geo:...")
 @enduml

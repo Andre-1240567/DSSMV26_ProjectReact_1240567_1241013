@@ -31,7 +31,7 @@ deactivate LocHook
 Screen -> PrefCtx : read preferences.cinemaRadiusKm
 Screen -> FsqSvc : searchNearbyCinemas(lat, lon, radiusKm * 1000)
 activate FsqSvc
-FsqSvc -> FSQ : GET /places/search (Bearer token, cat=10024)
+FsqSvc -> FSQ : GET /places/search (Bearer token, fsq_category_ids=4bf58dd8d48988d17f941735)
 FSQ --> FsqSvc : PlaceDto[]
 FsqSvc --> Screen : Cinema[] (sorted by distance)
 deactivate FsqSvc
