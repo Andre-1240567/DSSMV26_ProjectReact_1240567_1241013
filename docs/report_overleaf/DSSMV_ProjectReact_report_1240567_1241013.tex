@@ -1,0 +1,1105 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% DSSMV 2026: Technical Report (ProjectReact)
+% CineTrackReact: Cross-Platform Movie Catalog and Cinema Mapping
+% Authors: André Moreira (1240567), Afonso Sobreiro (1241013)
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\documentclass[runningheads,a4paper]{llncs}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\setcounter{tocdepth}{3}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{url}
+\usepackage{array}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{xcolor}
+
+\lstdefinelanguage{TypeScript}{
+  keywords={abstract, any, as, async, await, boolean, break, case, catch, class, const, constructor, continue, default, else, enum, export, extends, false, finally, for, from, function, if, implements, import, in, instanceof, interface, let, new, null, number, private, protected, public, readonly, return, static, string, switch, this, throw, true, try, type, typeof, undefined, void, while},
+  sensitive=true,
+  comment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  morestring=[b]',
+  morestring=[b]",
+  morestring=[b]`
+}
+
+\lstdefinestyle{tsstyle}{
+  language=TypeScript,
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\bfseries\color{blue!70!black},
+  commentstyle=\itshape\color{green!50!black},
+  stringstyle=\color{red!60!black},
+  numbers=left,
+  numberstyle=\tiny,
+  stepnumber=1,
+  numbersep=6pt,
+  breaklines=true,
+  frame=single,
+  tabsize=2,
+  showstringspaces=false,
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+           {ã}{{\~a}}1 {õ}{{\~o}}1 {ç}{{\c{c}}}1 {ê}{{\^e}}1 {à}{{\`a}}1
+}
+
+\newcommand{\keywords}[1]{\par\addvspace\baselineskip
+\noindent\keywordname\enspace\ignorespaces#1}
+
+\begin{document}
+\raggedbottom
+\sloppy
+\mainmatter
+
+% ====================================================================
+% TITLE
+% ====================================================================
+\title{CineTrackReact: Cross-Platform Movie Catalog and Geospatial Cinema Mapping\\Technical Report}
+
+\titlerunning{CineTrackReact: Technical Report}
+
+\author{
+  Andr\'e Moreira (1240567) \and
+  Afonso Sobreiro (1241013)
+}
+
+\authorrunning{A. Moreira and A. Sobreiro}
+
+\institute{
+  ISEP, Instituto Superior de Engenharia do Porto,\\
+  Rua do Dr~Ant\'onio Bernardino de Almeida 431, 4249-015 Porto, Portugal\\
+  \email{\{1240567,1241013\}@isep.ipp.pt}\\
+  \url{https://www.isep.ipp.pt}
+}
+
+\toctitle{CineTrackReact: Technical Report}
+\tocauthor{A. Moreira and A. Sobreiro}
+\maketitle
+
+% ====================================================================
+% ABSTRACT
+% ====================================================================
+\begin{abstract}
+This technical report documents the design, architecture, and implementation of \textbf{CineTrackReact} (\textit{ProjectReact}), the cross-platform successor of the native Android CineTrack application, developed for the Software Development and Mobile Systems (\textit{DSSMV}) course unit at ISEP. The application was rebuilt from scratch in React Native with Expo and TypeScript, keeping the same functional scope of 11 User Stories while running on both Android and iOS from a single code base. The report presents the requirements, domain model, glossary, class diagram, navigation flow, use case specifications, and design sequence diagrams. It then describes the main technical solutions: an MVC architecture adapted to React, with pure TypeScript domain models isolated from React Native; asynchronous REST communication with The Movie Database (TMDB) and the Foursquare Places API through \texttt{fetch} with request cancellation; realtime Cloud Firestore synchronization through the Firebase JS SDK; local persistence with \texttt{AsyncStorage}; hardware integration through \texttt{expo-sensors}, \texttt{expo-haptics} and \texttt{expo-location}, with subscriptions bound to screen focus and application state; and interactive mapping with \texttt{react-native-maps}. Finally, the Jest test suite (13 suites, 93 tests) and the verification on a physical device are presented.
+
+\keywords{React Native, Expo, TypeScript, MVC Architecture, Cloud Firestore, Foursquare Places API, react-native-maps, Accelerometer, TMDB, Jest, DSSMV.}
+\end{abstract}
+
+\newpage
+
+% ====================================================================
+\section{Context and Project Scope}
+% ====================================================================
+The first moment of the DSSMV project produced \textbf{CineTrack}, a native Android application written in Java~21 that merges movie discovery, cloud-synced personal lists, hardware sensors, and cinema mapping. The second moment, documented here, asks for the same product built with a cross-platform technology. \textbf{CineTrackReact} reimplements all 11 User Stories in React Native, so that one TypeScript code base runs on Android and iOS, while sharing the same Firebase backend as the Android version.
+
+Moving from native Android to React Native changes how the classic mobile constraints are met. There is no \texttt{Activity} lifecycle with \texttt{onResume()} and \texttt{onPause()}; instead, screens are function components whose side effects live in hooks. The single JavaScript thread must never be blocked, since it drives both the application logic and the rendering bridge. CineTrackReact therefore follows four principles, mirroring those of the Android version:
+\begin{enumerate}[label=\textbf{\arabic*.}]
+    \item \textbf{MVC Separation adapted to React:} Domain rules live in pure TypeScript modules (\texttt{src/models/}, \texttt{src/types/}) with no React Native or Expo imports, so they run directly under Jest. Views are components in \texttt{src/components/}, and controllers are screens, hooks and contexts.
+    \item \textbf{Non-Blocking Asynchronous I/O:} Every REST call, Firestore operation and \texttt{AsyncStorage} access is asynchronous (\texttt{async}/\texttt{await}), with loading states and \texttt{AbortController} cancellation when a screen changes its query or unmounts.
+    \item \textbf{Sensor Lifecycle Discipline:} The accelerometer is subscribed only while its screen is focused (\texttt{useFocusEffect}) and the application is in the foreground (\texttt{AppState}), and the subscription is removed in the effect cleanup.
+    \item \textbf{Responsive and Themed UI:} Layouts use Flexbox, density-independent units, \texttt{SafeAreaView} and centralized dark and light theme tokens in \texttt{src/constants/theme.ts}.
+\end{enumerate}
+
+Table \ref{tab:stack} lists the main technologies and how each maps to its counterpart in the Android version.
+
+\begin{table}[H]
+\caption{Technology Stack and Android Counterparts}
+\label{tab:stack}
+\centering\scriptsize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.4cm}
+                    >{\raggedright\arraybackslash}p{3.6cm}
+                    >{\raggedright\arraybackslash}p{3.9cm}@{}}
+\hline
+\textbf{Concern} & \textbf{CineTrackReact} & \textbf{CineTrack (Android)} \\
+\hline
+Language and runtime & TypeScript 6 (\texttt{strict}), React 19.3, React Native 0.88, Expo SDK 58 & Java 21, Android SDK \\
+Navigation & React Navigation 7 (native stack, bottom tabs) & Explicit Intents, \texttt{BottomNavigationView} \\
+Lists & \texttt{FlatList} & \texttt{RecyclerView} with Adapter \\
+REST clients & \texttt{fetch} with \texttt{AbortController} & Retrofit 2 with Gson \\
+Cloud backend & Firebase JS SDK 13 (Auth, Firestore) & Firebase Android SDK \\
+Local persistence & \texttt{AsyncStorage} & \texttt{SharedPreferences.apply()} \\
+Accelerometer and haptics & \texttt{expo-sensors}, \texttt{expo-haptics} & \texttt{SensorManager}, \texttt{Vibrator} \\
+Location and maps & \texttt{expo-location}, \texttt{react-native-maps} & \texttt{LocationManager}, OSMDroid \\
+External apps & \texttt{Linking.openURL()}, \texttt{Share.share()} & Implicit Intents, \texttt{ACTION\_SEND} \\
+Unit tests & Jest 30 with ts-jest & JUnit 5 \\
+\hline
+\end{tabular}
+\end{table}
+
+\newpage
+
+% ====================================================================
+\section{Analysis: Requirements, Domain Modeling, and Glossary}
+% ====================================================================
+
+\subsection{Project Scope and Implementation Matrix}
+The project followed the same Git workflow as the Android version: each member worked on a personal branch (\texttt{Andre-1240567} and \texttt{afonso-1241013}), and each User Story maps to a GitHub Issue. Work reached \texttt{main} only through Pull Requests, after a clean TypeScript check (\texttt{npx tsc --noEmit}), a passing Jest run and functional validation in Expo Go. Every User Story was specified in \texttt{docs/Use Cases/USx/} before being implemented. Table \ref{tab:project-status} summarizes the implementation status and the automated tests associated with each User Story.
+
+\begin{table}[H]
+\caption{CineTrackReact Implementation and Testing Matrix}
+\label{tab:project-status}
+\centering\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.2cm}
+                    >{\raggedright\arraybackslash}p{4.8cm}
+                    >{\centering\arraybackslash}p{2.2cm}
+                    >{\centering\arraybackslash}p{2.0cm}
+                    >{\raggedright\arraybackslash}p{1.6cm}@{}}
+\hline
+\textbf{ID} & \textbf{User Story Description} & \textbf{Author} & \textbf{Status} & \textbf{Tests} \\
+\hline
+US1  & [Auth] User Registration and Sign-In          & André (1240567)  & Complete & Manual / Live \\
+US2  & [CRUD] Create and Manage Movie Lists          & André (1240567)  & Complete & 3 Unit Tests \\
+US3  & [CRUD] Add Movies and Submit Ratings          & André (1240567)  & Complete & 5 Unit Tests \\
+US4  & [API] TMDB Search and Streaming Providers     & Afonso (1241013) & Complete & 10 Unit Tests \\
+US5  & [Map] Nearby Cinemas (GPS + Maps)             & Afonso (1241013) & Complete & 12 Unit Tests \\
+US6  & [Sensor] Shake to Suggest (Accelerometer)     & Afonso (1241013) & Complete & 12 Unit Tests \\
+US7  & [Auth] Profile Management and Statistics      & André (1240567)  & Complete & 2 Unit Tests \\
+US8  & [Persistence] Local Preferences (AsyncStorage)& Afonso (1241013) & Complete & 26 Unit Tests \\
+US9  & [CRUD] Local Collection Filter and Sort       & André (1240567)  & Complete & 6 Unit Tests \\
+US10 & [API] Official YouTube Trailers               & Afonso (1241013) & Complete & 8 Unit Tests \\
+US11 & [Social] External Movie Sharing               & André (1240567)  & Complete & 4 Unit Tests \\
+\hline
+\multicolumn{2}{@{}l}{\textbf{Shared \texttt{DomainValidator}}} & Team & Complete & 5 Unit Tests \\
+\hline
+\textbf{Total} & \multicolumn{3}{l}{\textbf{All 11 User Stories Implemented}} & \textbf{93 Passing} \\
+\hline
+\end{tabular}
+\end{table}
+
+\newpage
+
+\subsection{Conceptual Domain Model}
+The conceptual Domain Model (Figure \ref{fig:dm}) is the same as in the Android version, since both applications share the product scope and the Firestore backend. It revolves around authenticated users, their movie lists, saved movies with a watch status and an optional rating, user preferences, and cinemas as points of interest.
+
+\begin{center}
+    \includegraphics[width=0.88\textwidth,height=0.36\textheight,keepaspectratio]{figures/global-artifacts/domain_model.pdf}
+    \captionof{figure}{CineTrackReact Conceptual Domain Model}
+    \label{fig:dm}
+\end{center}
+
+The domain model enforces the following business invariants, all validated in pure TypeScript before any network or storage call:
+\begin{itemize}
+    \item \textbf{User and MovieList Ownership:} A \texttt{User} owns zero or more \texttt{MovieList} entities, stored under \texttt{users/\{uid\}/lists/\{listId\}}. Each list holds any number of \texttt{SavedMovie} documents in a \texttt{movies} subcollection.
+    \item \textbf{WatchStatus Progression:} Every saved movie has one of \texttt{PLAN\_TO\_WATCH}, \texttt{WATCHING}, \texttt{WATCHED} or \texttt{FAVORITE}.
+    \item \textbf{Rating Interval and Consistency:} A rating score satisfies $1.0 \le \mathrm{score} \le 5.0$ in steps of $0.5$; invalid values raise \texttt{InvalidDataError}. Since the same movie may be saved in several lists, its rating is kept identical across every copy.
+    \item \textbf{Preference Bounds:} The cinema search radius lies within $1 \le \mathrm{radius} \le 100$ km, the minimum TMDB rating within $[0, 10]$, the minimum release year is $0$ or at least $1888$, and the shake threshold is positive.
+\end{itemize}
+
+\subsection{Technical and Domain Glossary}
+Table \ref{tab:glossary} defines the terminology used in the documentation and the code.
+
+\begin{table}[H]
+\caption{CineTrackReact Technical and Domain Glossary}
+\label{tab:glossary}
+\centering\scriptsize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.8cm}
+                    >{\raggedright\arraybackslash}p{2.8cm}
+                    >{\raggedright\arraybackslash}p{6.2cm}@{}}
+\hline
+\textbf{Term/Expression (EN)} & \textbf{Termo (PT)} & \textbf{Definition/Description} \\
+\hline
+AbortController & Cancelamento de Pedido & Web API used to cancel an in-flight \texttt{fetch} when the query changes or the screen unmounts, so stale responses never overwrite newer ones. \\[3pt]
+AppState & Estado da Aplicação & React Native API reporting whether the app is \texttt{active}, \texttt{inactive} or in \texttt{background}; used to release the accelerometer when the app leaves the foreground. \\[3pt]
+AsyncStorage & Armazenamento Local & Promise-based key-value storage used for user preferences; the counterpart of \texttt{SharedPreferences}. \\[3pt]
+Cinema & Sala de Cinema & Point of interest with id, name, address, coordinates and distance, returned by the Foursquare Places API. \\[3pt]
+Context API & Contexto Global & React mechanism for sharing global state; \texttt{AuthContext} holds the session and \texttt{PreferencesContext} the preferences and theme. \\[3pt]
+Custom Hook & Hook Personalizado & Function named \texttt{use*} that encapsulates side effects and their cleanup, e.g.\ \texttt{useLocation}, \texttt{useShakeDetector}. \\[3pt]
+Expo Go & Expo Go & Development client that runs the JavaScript bundle on a physical device without a native build. \\[3pt]
+FlatList & Lista Virtualizada & Virtualized list component that renders only visible rows; the counterpart of \texttt{RecyclerView}. \\[3pt]
+Foursquare Places API & API Foursquare & REST service for geospatial place search, queried with the \textit{Movie Theater} category \texttt{4bf58dd8d48988d17f941735}. \\[3pt]
+Linking & Ligação Externa & React Native API that opens URLs and deep links (\texttt{vnd.youtube:}, \texttt{geo:}, \texttt{maps:}) in other apps, with a web fallback. \\[3pt]
+MovieList & Lista de Filmes & Personal collection stored in Cloud Firestore. \\[3pt]
+Rating & Avaliação & Score in $[1.0, 5.0]$ with an optional comment, mirrored to TMDB through a guest session. \\[3pt]
+SavedMovie & Filme Guardado & Movie inside a list, with TMDB id, title, year, poster, watch status and optional rating. \\[3pt]
+ShakeDetector & Detetor de Agitação & Pure TypeScript class that turns accelerometer samples into shake events using a multi-peak rule and a cooldown. \\[3pt]
+TMDB & The Movie Database & REST service for search, discovery, streaming providers per region, trailers and guest ratings. \\[3pt]
+useFocusEffect & Efeito de Foco & React Navigation hook that runs an effect when a screen gains focus and its cleanup when it loses focus; replaces \texttt{onResume()}/\texttt{onPause()}. \\[3pt]
+WatchProvider & Fornecedor de Streaming & Streaming service (flatrate, rent or buy) available for a movie in the selected region. \\
+\hline
+\end{tabular}
+\end{table}
+
+\newpage
+
+\subsection{Global Use Case Architecture}
+Figure \ref{fig:ucd-global} presents the global Use Case Diagram, grouping the User Stories into identity and session, catalog and multimedia, personal lists and ratings, and geolocation, together with the external systems (Firebase, TMDB, Foursquare) and the device sensors.
+
+\begin{center}
+    \includegraphics[width=0.88\textwidth,height=0.38\textheight,keepaspectratio]{figures/global-artifacts/ucd.pdf}
+    \captionof{figure}{CineTrackReact Global Use Case Diagram}
+    \label{fig:ucd-global}
+\end{center}
+
+% ====================================================================
+\section{Design: Architecture, Navigation Flow, and Realization}
+% ====================================================================
+
+\subsection{Architecture and Project Structure}
+The MVC pattern is mapped onto the project folders as follows:
+\begin{itemize}
+    \item \textbf{Model:} \texttt{src/types/} (domain interfaces and enums) and \texttt{src/models/} (validators, mappers, formatters, sorters, the shake detector and the suggestion pool). None of these files imports React, React Native or Expo.
+    \item \textbf{View:} \texttt{src/components/} (cards, modals, inputs, the cinema map) and the JSX of each screen, styled with \texttt{StyleSheet} and theme tokens.
+    \item \textbf{Controller:} \texttt{src/screens/}, \texttt{src/hooks/} and \texttt{src/contexts/}, which coordinate state, lifecycle and calls to the services in \texttt{src/api/} (Firebase, TMDB, Foursquare, \texttt{AsyncStorage}, share).
+\end{itemize}
+
+\subsection{Model: Class Diagram}
+Figure \ref{fig:cd} shows the class diagram of the domain layer and the services that use it.
+
+\begin{center}
+    \includegraphics[width=0.88\textwidth,height=0.45\textheight,keepaspectratio]{figures/global-artifacts/class_diagram.pdf}
+    \captionof{figure}{Class Diagram: Pure TypeScript Domain Layer}
+    \label{fig:cd}
+\end{center}
+
+\subsection{User Interface Flow}
+Figure \ref{fig:ui-flow} shows the navigation flow. The \texttt{AuthContext} decides which navigator is mounted: the authentication stack (login and registration) or the main stack, which contains four bottom tabs (Lists, Search, Cinemas, Profile) plus the list details and movie details screens. The application opens on the Search tab. Because the stacks are swapped reactively, logging out unmounts every private screen and the back button cannot return to them.
+
+\begin{center}
+    \includegraphics[width=0.88\textwidth,height=0.42\textheight,keepaspectratio]{figures/global-artifacts/ui_flow.pdf}
+    \captionof{figure}{UI Navigation Flow (React Navigation)}
+    \label{fig:ui-flow}
+\end{center}
+
+\subsection{Use Case Analysis and Design Realization}
+Each User Story is presented below with its specification table, its Use Case Diagram (UCD) and its Design Sequence Diagram (SD). The system sequence diagrams and the full acceptance criteria are kept in \texttt{docs/Use Cases/US1/} through \texttt{docs/Use Cases/US11/}.
+
+\clearpage
+% --------------------------------------------------------------------
+% US1
+% --------------------------------------------------------------------
+\begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{0.88}
+    \captionof{table}{US1: User Registration and Sign-In} \label{tab:us1}
+    \vspace{2pt}
+    \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.4cm}
+            >{\raggedright\arraybackslash}p{9.2cm}@{}}
+        \hline
+        \textbf{Actor}          & User (Unauthenticated / Registered) \\
+        \hline
+        \textbf{Use case name}  & User Registration and Sign-In \\
+        \textbf{Description}    & Allows the user to create an account or sign in with email and password through Firebase Authentication (JS SDK). \\
+        \textbf{Precondition}   & Network connectivity available; user on the login or registration screen. \\
+        \textbf{Post-condition} & Session established; \texttt{AuthContext} exposes the user and the main stack is mounted. \\
+        \textbf{Main flow}      &
+        1. User enters email and password (and confirmation, when registering). \newline
+        2. \texttt{DomainValidator} checks the email format and the minimum password length. \newline
+        3. \texttt{AuthService} calls \texttt{signInWithEmailAndPassword} or \texttt{createUserWithEmailAndPassword}; registration also creates \texttt{users/\{uid\}} in Firestore. \newline
+        4. \texttt{onAuthStateChanged} notifies \texttt{AuthContext}. \newline
+        5. \texttt{RootNavigator} replaces the authentication stack with the main stack. \\
+        \textbf{Alternative path} &
+        Invalid input raises \texttt{InvalidDataError} before any request. Firebase errors (wrong credentials, email in use, no network) are translated into a readable message and the form stays open. \\
+        \hline
+    \end{tabular}
+\end{center}
+\vspace{-4pt}
+\begin{center}
+    \includegraphics[width=0.64\textwidth,height=2.8cm,keepaspectratio]{figures/Use_Cases/US1/US1-UCD.pdf}
+    \captionof{figure}{US1: User Registration and Sign-In Use Case Diagram}
+    \label{fig:us1-ucd}
+\end{center}
+
+\clearpage
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.92\textwidth,height=0.72\textheight,keepaspectratio]{figures/Use_Cases/US1/US1-SD.pdf}
+    \caption{US1: Authentication Design Sequence Diagram}
+    \label{fig:us1-sd}
+\end{figure}
+
+\clearpage
+% --------------------------------------------------------------------
+% US2
+% --------------------------------------------------------------------
+\begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{0.88}
+    \captionof{table}{US2: Create and Manage Movie Lists} \label{tab:us2}
+    \vspace{2pt}
+    \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.4cm}
+            >{\raggedright\arraybackslash}p{9.2cm}@{}}
+        \hline
+        \textbf{Actor}          & Authenticated User \\
+        \hline
+        \textbf{Use case name}  & Create and Manage Movie Lists \\
+        \textbf{Description}    & Allows the user to create, view and delete personal movie lists, synchronized in realtime with Cloud Firestore. \\
+        \textbf{Precondition}   & User signed in. \\
+        \textbf{Post-condition} & The list document is created or removed in Firestore and the screen updates automatically. \\
+        \textbf{Main flow}      &
+        1. User opens the Lists tab and taps the floating \texttt{+} button. \newline
+        2. \texttt{CreateListModal} asks for the list name. \newline
+        3. \texttt{DomainValidator.validateListName} rejects empty names. \newline
+        4. \texttt{FirestoreService} writes \texttt{users/\{uid\}/lists/\{listId\}}. \newline
+        5. The \texttt{onSnapshot} listener, subscribed in a \texttt{useEffect} with cleanup, delivers the new list to the \texttt{FlatList}. \\
+        \textbf{Alternative path} &
+        Deleting a list asks for confirmation through \texttt{Alert.alert}. With no lists, the empty state invites the user to create the first one. \\
+        \hline
+    \end{tabular}
+\end{center}
+\vspace{-4pt}
+\begin{center}
+    \includegraphics[width=0.64\textwidth,height=2.8cm,keepaspectratio]{figures/Use_Cases/US2/US2-UCD.pdf}
+    \captionof{figure}{US2: Create and Manage Movie Lists Use Case Diagram}
+    \label{fig:us2-ucd}
+\end{center}
+
+\clearpage
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.92\textwidth,height=0.72\textheight,keepaspectratio]{figures/Use_Cases/US2/US2-SD.pdf}
+    \caption{US2: Manage Lists Design Sequence Diagram}
+    \label{fig:us2-sd}
+\end{figure}
+
+\clearpage
+% --------------------------------------------------------------------
+% US3
+% --------------------------------------------------------------------
+\begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{0.88}
+    \captionof{table}{US3: Add Movies and Submit Ratings} \label{tab:us3}
+    \vspace{2pt}
+    \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.4cm}
+            >{\raggedright\arraybackslash}p{9.2cm}@{}}
+        \hline
+        \textbf{Actor}          & Authenticated User \\
+        \hline
+        \textbf{Use case name}  & Add Movie to List and Submit Rating \\
+        \textbf{Description}    & Allows the user to save a movie into a list with a watch status, and to rate it from 1.0 to 5.0 stars with a comment. Ratings are mirrored to TMDB through a guest session. \\
+        \textbf{Precondition}   & User signed in with at least one list. \\
+        \textbf{Post-condition} & The movie is stored under \texttt{users/\{uid\}/lists/\{listId\}/movies}; its rating is identical in every list that contains it. \\
+        \textbf{Main flow}      &
+        1. User taps "Add to list" on the movie details screen and chooses a list and a watch status. \newline
+        2. \texttt{FirestoreService.addMovieToList} stores the movie; if another list already holds a rating for it, the new copy inherits that rating. \newline
+        3. In the list details screen, the user opens \texttt{RatingModal} and submits a score and comment. \newline
+        4. The score is validated in the domain layer, then a Firestore batch updates every copy of the movie. \newline
+        5. \texttt{TmdbService.submitGuestRating} posts the score to TMDB, converting stars to the $[2, 10]$ scale. \\
+        \textbf{Alternative path} &
+        Invalid scores raise \texttt{InvalidDataError}. Removing a movie asks for confirmation; the TMDB guest rating is deleted only when no other list still contains the movie. \\
+        \hline
+    \end{tabular}
+\end{center}
+\vspace{-4pt}
+\begin{center}
+    \includegraphics[width=0.64\textwidth,height=2.8cm,keepaspectratio]{figures/Use_Cases/US3/US3-UCD.pdf}
+    \captionof{figure}{US3: Add Movie and Rate Use Case Diagram}
+    \label{fig:us3-ucd}
+\end{center}
+
+\clearpage
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.92\textwidth,height=0.72\textheight,keepaspectratio]{figures/Use_Cases/US3/US3-SD.pdf}
+    \caption{US3: Add Movie and Rating Design Sequence Diagram}
+    \label{fig:us3-sd}
+\end{figure}
+
+\clearpage
+% --------------------------------------------------------------------
+% US4
+% --------------------------------------------------------------------
+\begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{0.88}
+    \captionof{table}{US4: Search TMDB Catalog and Streaming Providers} \label{tab:us4}
+    \vspace{2pt}
+    \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.4cm}
+            >{\raggedright\arraybackslash}p{9.2cm}@{}}
+        \hline
+        \textbf{Actor}          & User \\
+        \hline
+        \textbf{Use case name}  & Search Movies and Streaming Providers \\
+        \textbf{Description}    & Allows the user to search the TMDB catalog by title and to see where each movie can be streamed, rented or bought in the selected region. \\
+        \textbf{Precondition}   & Internet connectivity; TMDB key configured in \texttt{.env}. \\
+        \textbf{Post-condition} & Results are shown in a \texttt{FlatList}; the details screen shows the providers for the preferred region. \\
+        \textbf{Main flow}      &
+        1. User types in the Search tab, which is the initial screen. With an empty query, a Discover feed based on the user's preferences is shown. \newline
+        2. After a 400 ms debounce, \texttt{TmdbService.searchMovies} calls \texttt{/search/movie}; the previous request is cancelled through \texttt{AbortController}. \newline
+        3. \texttt{TmdbMapper} converts the DTOs into \texttt{Movie} objects; each card shows the poster and, as chips, the names of the user's lists that already contain the movie. \newline
+        4. User opens a movie; \texttt{MovieDetailsScreen} loads details and \texttt{/watch/providers}. \newline
+        5. Providers for the region from \texttt{PreferencesContext} are grouped into flatrate, rent and buy. \\
+        \textbf{Alternative path} &
+        Empty queries, no results, no providers in the region and network errors each show a dedicated message. \\
+        \hline
+    \end{tabular}
+\end{center}
+\vspace{-4pt}
+\begin{center}
+    \includegraphics[width=0.64\textwidth,height=2.8cm,keepaspectratio]{figures/Use_Cases/US4/US4-UCD.pdf}
+    \captionof{figure}{US4: Search TMDB Catalog Use Case Diagram}
+    \label{fig:us4-ucd}
+\end{center}
+
+\clearpage
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.92\textwidth,height=0.72\textheight,keepaspectratio]{figures/Use_Cases/US4/US4-SD.pdf}
+    \caption{US4: TMDB Search and Watch Providers Design Sequence Diagram}
+    \label{fig:us4-sd}
+\end{figure}
+
+\clearpage
+% --------------------------------------------------------------------
+% US5
+% --------------------------------------------------------------------
+\begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{0.88}
+    \captionof{table}{US5: Locate Nearby Cinemas} \label{tab:us5}
+    \vspace{2pt}
+    \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.4cm}
+            >{\raggedright\arraybackslash}p{9.2cm}@{}}
+        \hline
+        \textbf{Actor}          & User \\
+        \hline
+        \textbf{Use case name}  & Locate Nearby Cinemas \\
+        \textbf{Description}    & Reads the device position, queries the Foursquare Places API within the preferred radius, and shows the cinemas on a map and in a synchronized list. \\
+        \textbf{Precondition}   & Location services enabled; foreground location permission granted. \\
+        \textbf{Post-condition} & Map centered on the user with a radius circle and one marker per cinema; directions open in the native maps app. \\
+        \textbf{Main flow}      &
+        1. User opens the Cinemas tab. \newline
+        2. \texttt{useLocation} requests the permission with \texttt{requestForegroundPermissionsAsync} and reads the position. \newline
+        3. \texttt{FoursquareService} calls \texttt{/places/search} with the \textit{Movie Theater} category, the radius from preferences, \texttt{sort=DISTANCE} and a limit of 20. \newline
+        4. \texttt{FoursquareMapper} discards entries that are not real cinemas, maps the rest to \texttt{Cinema} and sorts them by distance. \newline
+        5. \texttt{CinemaMap} draws the user marker, the radius circle and the cinema markers; the user can switch between map, list, or both. \newline
+        6. Selecting a list item animates the map to its marker, and tapping a marker scrolls the list. \newline
+        7. "Directions" opens \texttt{geo:} (Android) or \texttt{maps:} (iOS), falling back to Google Maps on the web. \\
+        \textbf{Alternative path} &
+        If the permission is denied or the GPS is off, an explanatory screen offers to retry or open the system settings, without crashing. \\
+        \hline
+    \end{tabular}
+\end{center}
+\vspace{-4pt}
+\begin{center}
+    \includegraphics[width=0.64\textwidth,height=2.8cm,keepaspectratio]{figures/Use_Cases/US5/US5-UCD.pdf}
+    \captionof{figure}{US5: Locate Nearby Cinemas Use Case Diagram}
+    \label{fig:us5-ucd}
+\end{center}
+
+\clearpage
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.92\textwidth,height=0.72\textheight,keepaspectratio]{figures/Use_Cases/US5/US5-SD.pdf}
+    \caption{US5: Nearby Cinemas Design Sequence Diagram}
+    \label{fig:us5-sd}
+\end{figure}
+
+\clearpage
+% --------------------------------------------------------------------
+% US6
+% --------------------------------------------------------------------
+\begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{0.88}
+    \captionof{table}{US6: Shake to Suggest} \label{tab:us6}
+    \vspace{2pt}
+    \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.4cm}
+            >{\raggedright\arraybackslash}p{9.2cm}@{}}
+        \hline
+        \textbf{Actor}          & User \\
+        \hline
+        \textbf{Use case name}  & Shake to Suggest \\
+        \textbf{Description}    & Suggests a random movie that matches the user's preferences (minimum rating, minimum year, streaming services) when the phone is shaken. \\
+        \textbf{Precondition}   & Device with an accelerometer; Lists screen focused and app in the foreground. \\
+        \textbf{Post-condition} & A haptic pulse is emitted and a single suggestion modal is shown, never stacked. \\
+        \textbf{Main flow}      &
+        1. When the Lists screen is focused, \texttt{useShakeToSuggest} preloads a page of TMDB Discover results into \texttt{MovieSuggestionPool}. \newline
+        2. User shakes the phone; \texttt{useShakeDetector} feeds each sample to \texttt{ShakeDetector}. \newline
+        3. Two peaks above the threshold within 900 ms trigger a shake, followed by a 1200 ms cooldown. \newline
+        4. \texttt{expo-haptics} emits a medium impact and an unseen movie is drawn from the pool. \newline
+        5. \texttt{ShakeSuggestionModal} shows the poster, rating and synopsis, with "Another suggestion" and "View details". \\
+        \textbf{Alternative path} &
+        When fewer than five unseen movies remain, the next Discover page is fetched in the background. Changing the filters in the preferences resets the pool. A shuffle button offers the same action without shaking. \\
+        \hline
+    \end{tabular}
+\end{center}
+\vspace{-4pt}
+\begin{center}
+    \includegraphics[width=0.64\textwidth,height=2.8cm,keepaspectratio]{figures/Use_Cases/US6/US6-UCD.pdf}
+    \captionof{figure}{US6: Shake to Suggest Use Case Diagram}
+    \label{fig:us6-ucd}
+\end{center}
+
+\clearpage
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.92\textwidth,height=0.72\textheight,keepaspectratio]{figures/Use_Cases/US6/US6-SD.pdf}
+    \caption{US6: Shake to Suggest Design Sequence Diagram}
+    \label{fig:us6-sd}
+\end{figure}
+
+\clearpage
+% --------------------------------------------------------------------
+% US7
+% --------------------------------------------------------------------
+\begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{0.88}
+    \captionof{table}{US7: Profile and Logout} \label{tab:us7}
+    \vspace{2pt}
+    \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.4cm}
+            >{\raggedright\arraybackslash}p{9.2cm}@{}}
+        \hline
+        \textbf{Actor}          & Authenticated User \\
+        \hline
+        \textbf{Use case name}  & User Profile and Session Logout \\
+        \textbf{Description}    & Shows the account data and collection statistics, and ends the session safely. \\
+        \textbf{Precondition}   & Active session. \\
+        \textbf{Post-condition} & Firebase session ended; the authentication stack is mounted and private screens are unreachable. \\
+        \textbf{Main flow}      &
+        1. User opens the Profile tab. \newline
+        2. The screen shows name, email, UID and creation date from \texttt{AuthContext}. \newline
+        3. \texttt{FirestoreService} loads the lists and movies, and the pure \texttt{UserMovieStats.calculate()} computes counts per status and the average rating. \newline
+        4. User taps "Log out" and confirms in \texttt{Alert.alert}. \newline
+        5. \texttt{AuthService} calls \texttt{signOut}; \texttt{AuthContext} sets the user to \texttt{null} and \texttt{RootNavigator} swaps the stacks. \\
+        \textbf{Alternative path} &
+        Cancelling the confirmation keeps the session active. \\
+        \hline
+    \end{tabular}
+\end{center}
+\vspace{-4pt}
+\begin{center}
+    \includegraphics[width=0.64\textwidth,height=2.8cm,keepaspectratio]{figures/Use_Cases/US7/US7-UCD.pdf}
+    \captionof{figure}{US7: Profile and Logout Use Case Diagram}
+    \label{fig:us7-ucd}
+\end{center}
+
+\clearpage
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.92\textwidth,height=0.72\textheight,keepaspectratio]{figures/Use_Cases/US7/US7-SD.pdf}
+    \caption{US7: Profile and Logout Design Sequence Diagram}
+    \label{fig:us7-sd}
+\end{figure}
+
+\clearpage
+% --------------------------------------------------------------------
+% US8
+% --------------------------------------------------------------------
+\begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{0.88}
+    \captionof{table}{US8: Local Preferences} \label{tab:us8}
+    \vspace{2pt}
+    \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.4cm}
+            >{\raggedright\arraybackslash}p{9.2cm}@{}}
+        \hline
+        \textbf{Actor}          & User \\
+        \hline
+        \textbf{Use case name}  & Configure Local Preferences \\
+        \textbf{Description}    & Allows the user to set the theme, streaming region, subscribed services, minimum rating and year for suggestions, shake sensitivity and cinema radius. \\
+        \textbf{Precondition}   & None. \\
+        \textbf{Post-condition} & \texttt{UserPreferences} saved in \texttt{AsyncStorage} and propagated to every screen. \\
+        \textbf{Main flow}      &
+        1. User opens the preferences modal. \newline
+        2. The modal shows the current values from \texttt{PreferencesContext}. \newline
+        3. The region is chosen through a search over the 139 regions returned by TMDB \texttt{/watch/providers/regions}, matched by name or code without accents. \newline
+        4. \texttt{DomainValidator.validatePreferences} checks every range. \newline
+        5. \texttt{preferencesStorage} writes the JSON with \texttt{AsyncStorage.setItem}. \newline
+        6. The context updates; the theme changes immediately and the shake suggestion pool is reset when filters changed. \\
+        \textbf{Alternative path} &
+        Invalid values raise \texttt{InvalidDataError} and nothing is saved. If stored data is missing or corrupt, defaults are applied. \\
+        \hline
+    \end{tabular}
+\end{center}
+\vspace{-4pt}
+\begin{center}
+    \includegraphics[width=0.64\textwidth,height=2.8cm,keepaspectratio]{figures/Use_Cases/US8/US8-UCD.pdf}
+    \captionof{figure}{US8: Local Preferences Use Case Diagram}
+    \label{fig:us8-ucd}
+\end{center}
+
+\clearpage
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.92\textwidth,height=0.72\textheight,keepaspectratio]{figures/Use_Cases/US8/US8-SD.pdf}
+    \caption{US8: Local Preferences Design Sequence Diagram}
+    \label{fig:us8-sd}
+\end{figure}
+
+\clearpage
+% --------------------------------------------------------------------
+% US9
+% --------------------------------------------------------------------
+\begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{0.88}
+    \captionof{table}{US9: Filter and Sort Collection} \label{tab:us9}
+    \vspace{2pt}
+    \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.4cm}
+            >{\raggedright\arraybackslash}p{9.2cm}@{}}
+        \hline
+        \textbf{Actor}          & User \\
+        \hline
+        \textbf{Use case name}  & Filter and Sort Collection \\
+        \textbf{Description}    & Filters the movies of a list by watch status and text, and sorts them by title, rating, year or date added. \\
+        \textbf{Precondition}   & The list contains movies. \\
+        \textbf{Post-condition} & The \texttt{FlatList} shows the filtered and sorted subset; the original array is never mutated. \\
+        \textbf{Main flow}      &
+        1. User opens a list. \newline
+        2. User selects a status chip, types in the search bar, or picks a sort option in \texttt{SortOptionModal}. \newline
+        3. A \texttt{useMemo} calls \texttt{SavedMovieFilterSorter.filterAndSort()}. \newline
+        4. The pure comparators sort a copy of the array, placing unrated movies and movies without a year last. \newline
+        5. The screen shows the result and a counter such as ``3 de 10 filmes''. \\
+        \textbf{Alternative path} &
+        If no movie matches, a dedicated empty message is shown. \\
+        \hline
+    \end{tabular}
+\end{center}
+\vspace{-4pt}
+\begin{center}
+    \includegraphics[width=0.64\textwidth,height=2.8cm,keepaspectratio]{figures/Use_Cases/US9/US9-UCD.pdf}
+    \captionof{figure}{US9: Filter and Sort Collection Use Case Diagram}
+    \label{fig:us9-ucd}
+\end{center}
+
+\clearpage
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.92\textwidth,height=0.72\textheight,keepaspectratio]{figures/Use_Cases/US9/US9-SD.pdf}
+    \caption{US9: Collection Filter and Sort Design Sequence Diagram}
+    \label{fig:us9-sd}
+\end{figure}
+
+\clearpage
+% --------------------------------------------------------------------
+% US10
+% --------------------------------------------------------------------
+\begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{0.88}
+    \captionof{table}{US10: Play Official Trailers} \label{tab:us10}
+    \vspace{2pt}
+    \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.4cm}
+            >{\raggedright\arraybackslash}p{9.2cm}@{}}
+        \hline
+        \textbf{Actor}          & User \\
+        \hline
+        \textbf{Use case name}  & Play Official YouTube Trailers \\
+        \textbf{Description}    & Finds the official YouTube trailer of a movie through TMDB and opens it in the YouTube app, with a web fallback. \\
+        \textbf{Precondition}   & Internet connectivity. \\
+        \textbf{Post-condition} & The trailer plays in the YouTube app or in the browser. \\
+        \textbf{Main flow}      &
+        1. User taps "Watch trailer" on the movie details screen. \newline
+        2. \texttt{TmdbService.getOfficialTrailerKey} calls \texttt{/movie/\{id\}/videos}. \newline
+        3. \texttt{TmdbMapper.selectOfficialTrailerKey} keeps YouTube videos and prefers official trailers. \newline
+        4. \texttt{TrailerLinks} builds \texttt{vnd.youtube://<key>} on Android or \texttt{youtube://} on iOS. \newline
+        5. \texttt{Linking.openURL} opens the YouTube app. \\
+        \textbf{Alternative path} &
+        If the app cannot open the deep link, the \texttt{https://www.youtube.com/watch?v=} URL is opened instead. If there is no trailer, a clear message is shown. \\
+        \hline
+    \end{tabular}
+\end{center}
+\vspace{-4pt}
+\begin{center}
+    \includegraphics[width=0.64\textwidth,height=2.8cm,keepaspectratio]{figures/Use_Cases/US10/US10-UCD.pdf}
+    \captionof{figure}{US10: Play Official Trailers Use Case Diagram}
+    \label{fig:us10-ucd}
+\end{center}
+
+\clearpage
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.92\textwidth,height=0.72\textheight,keepaspectratio]{figures/Use_Cases/US10/US10-SD.pdf}
+    \caption{US10: Official Trailers Design Sequence Diagram}
+    \label{fig:us10-sd}
+\end{figure}
+
+\clearpage
+% --------------------------------------------------------------------
+% US11
+% --------------------------------------------------------------------
+\begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{0.88}
+    \captionof{table}{US11: External Sharing} \label{tab:us11}
+    \vspace{2pt}
+    \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.4cm}
+            >{\raggedright\arraybackslash}p{9.2cm}@{}}
+        \hline
+        \textbf{Actor}          & User \\
+        \hline
+        \textbf{Use case name}  & External Movie Sharing \\
+        \textbf{Description}    & Formats a movie, a saved movie with its rating, or a whole list as text and shares it to other apps through the system share sheet. \\
+        \textbf{Precondition}   & A movie or list is open. \\
+        \textbf{Post-condition} & The Android or iOS share sheet is shown with the formatted text. \\
+        \textbf{Main flow}      &
+        1. User taps the share icon on the movie details screen, on a saved movie card, or on the list header. \newline
+        2. The pure \texttt{MovieShareFormatter} builds the message with title, year, rating, comment and TMDB link. \newline
+        3. \texttt{ShareService} calls \texttt{Share.share(\{ title, message \})}. \newline
+        4. User chooses the target app. \\
+        \textbf{Alternative path} &
+        Dismissing the share sheet returns to the app without side effects. \\
+        \hline
+    \end{tabular}
+\end{center}
+\vspace{-4pt}
+\begin{center}
+    \includegraphics[width=0.64\textwidth,height=2.8cm,keepaspectratio]{figures/Use_Cases/US11/US11-UCD.pdf}
+    \captionof{figure}{US11: External Sharing Use Case Diagram}
+    \label{fig:us11-ucd}
+\end{center}
+
+\clearpage
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.92\textwidth,height=0.72\textheight,keepaspectratio]{figures/Use_Cases/US11/US11-SD.pdf}
+    \caption{US11: External Sharing Design Sequence Diagram}
+    \label{fig:us11-sd}
+\end{figure}
+
+% ====================================================================
+\section{Implementation: Core Subsystems and Technical Solutions}
+% ====================================================================
+
+This section presents representative excerpts from the code base. They show how domain logic stays free of framework code, how hooks replace the Android lifecycle callbacks, and how network and sensor resources are released.
+
+\clearpage
+\subsection{Pure TypeScript Domain Logic: Shake Detection}
+Listing \ref{lst:shake-detector} shows the \texttt{ShakeDetector} class. It receives raw samples and timestamps and decides when a deliberate shake happened, without importing \texttt{expo-sensors}. A peak counts only when the magnitude crosses the threshold upwards, so one long spike spread over several samples counts once. Because time is passed in as an argument, the class can be tested with synthetic samples.
+
+\begin{lstlisting}[style=tsstyle,caption={Multi-Peak Shake Detection (models/ShakeDetector.ts)},label={lst:shake-detector}]
+export function accelerationMagnitude(x: number, y: number, z: number): number {
+  return Math.sqrt(x * x + y * y + z * z);
+}
+
+export class ShakeDetector {
+  private peakTimestamps: number[] = [];
+  private wasAboveThreshold = false;
+  private lastTriggerAt = Number.NEGATIVE_INFINITY;
+
+  constructor(
+    private threshold: number,
+    { peaksRequired = 2, windowMs = 900, cooldownMs = 1200 }: ShakeDetectorOptions = {}
+  ) { /* ... */ }
+
+  onSample(x: number, y: number, z: number, timestampMs: number): boolean {
+    const isAbove = accelerationMagnitude(x, y, z) > this.threshold;
+    const isNewPeak = isAbove && !this.wasAboveThreshold;
+    this.wasAboveThreshold = isAbove;
+
+    if (!isNewPeak || timestampMs - this.lastTriggerAt < this.cooldownMs) {
+      return false;
+    }
+
+    this.peakTimestamps = this.peakTimestamps.filter((t) => timestampMs - t <= this.windowMs);
+    this.peakTimestamps.push(timestampMs);
+
+    if (this.peakTimestamps.length >= this.peaksRequired) {
+      this.lastTriggerAt = timestampMs;
+      this.peakTimestamps = [];
+      return true;
+    }
+    return false;
+  }
+}
+\end{lstlisting}
+
+\subsection{Hardware Sensor Lifecycle: Focus and Application State}
+In React Native there is no \texttt{onResume()}/\texttt{onPause()}. Listing \ref{lst:shake-hook} shows how \texttt{useShakeDetector} obtains the same guarantee: the accelerometer is subscribed when the screen gains focus and the app is active, removed when the app goes to the background, and removed again in the cleanup that React Navigation runs when the screen loses focus.
+
+\begin{lstlisting}[style=tsstyle,caption={Accelerometer Lifecycle Discipline (hooks/useShakeDetector.ts)},label={lst:shake-hook}]
+useFocusEffect(
+  useCallback(() => {
+    const detector = detectorRef.current;
+    let subscription: ReturnType<typeof Accelerometer.addListener> | null = null;
+
+    const start = () => {
+      if (subscription) return;
+      detector.reset();
+      Accelerometer.setUpdateInterval(UPDATE_INTERVAL_MS);
+      subscription = Accelerometer.addListener(({ x, y, z }) => {
+        if (!detector.onSample(x, y, z, Date.now()) || !enabledRef.current) return;
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
+        onShakeRef.current();
+      });
+    };
+
+    const stop = () => {
+      subscription?.remove();
+      subscription = null;
+    };
+
+    if (AppState.currentState === 'active') start();
+    const appStateSubscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') start();
+      else stop();
+    });
+
+    return () => {
+      appStateSubscription.remove();
+      stop();
+    };
+  }, [])
+);
+\end{lstlisting}
+
+The \texttt{enabled} flag is false while the suggestion modal is open, which prevents stacked modals. The callback and the flag are read through refs, so the sensor subscription is not recreated on every render.
+
+\clearpage
+\subsection{Geospatial Search: Foursquare Places API}
+Listing \ref{lst:foursquare} shows the REST client for the current Foursquare Places API, with Bearer authentication, the version header \texttt{2025-06-17} and the \textit{Movie Theater} category. The \texttt{AbortSignal} lets the screen cancel the request when the user leaves or the location changes.
+
+\begin{lstlisting}[style=tsstyle,caption={Foursquare Places REST Client, simplified (api/foursquareService.ts)},label={lst:foursquare}]
+const MOVIE_THEATER_CATEGORY_ID = '4bf58dd8d48988d17f941735';
+const FIELDS = 'fsq_place_id,name,latitude,longitude,distance,location,website,tel,date_refreshed';
+
+export const FoursquareService = {
+  async searchNearbyCinemas(origin: Coordinates, radiusKm: number, signal?: AbortSignal): Promise<Cinema[]> {
+    const query = new URLSearchParams({
+      ll: `${origin.latitude},${origin.longitude}`,
+      radius: String(Math.round(radiusKm * 1000)),
+      fsq_category_ids: MOVIE_THEATER_CATEGORY_ID,
+      sort: 'DISTANCE',
+      limit: String(RESULT_LIMIT),
+      fields: FIELDS,
+    });
+
+    const response = await fetch(`${Config.api.foursquareBaseUrl}/places/search?${query}`, {
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${API_KEY}`,
+        'X-Places-Api-Version': API_VERSION,
+      },
+      signal,
+    });
+    if (!response.ok) throw new FoursquareError(`HTTP ${response.status}`, response.status);
+
+    return FoursquareMapper.toCinemas((await response.json()) as FsqSearchResponseDto, origin);
+  },
+};
+\end{lstlisting}
+
+During device testing, the Movie Theater category still returned some entries that are not cinemas, such as yearly film festival events and abandoned places with no contact data. Listing \ref{lst:cinema-filter} shows the pure rule added to \texttt{FoursquareMapper} to discard them. An entry is dropped when its name ends in a year, or when it has no address, website or phone and has not been refreshed in two years. Checking the address alone was not enough, because some real cinemas have no address in Foursquare.
+
+\begin{lstlisting}[style=tsstyle,caption={Cinema Result Quality Filter (models/FoursquareMapper.ts)},label={lst:cinema-filter}]
+export function isLikelyNotACinema(dto: FsqPlaceDto, now: Date): boolean {
+  if (EVENT_NAME_REGEX.test(dto.name?.trim() ?? '')) {
+    return true;
+  }
+  const hasContact = Boolean(dto.location?.address?.trim() || dto.website?.trim() || dto.tel?.trim());
+  if (hasContact) {
+    return false;
+  }
+  const refreshedAt = Date.parse(dto.date_refreshed ?? '');
+  return Number.isNaN(refreshedAt) || now.getTime() - refreshedAt > STALE_AFTER_MS;
+}
+\end{lstlisting}
+
+\subsection{Interactive Map: react-native-maps}
+The Android version used OSMDroid. CineTrackReact uses \texttt{react-native-maps}, which renders the native map component of each platform. Listing \ref{lst:map} shows the user marker and the radius circle, equivalent to the translucent OSMDroid polygon. Each cinema marker uses a key that includes its selection state, because Android does not repaint a marker when only its colour changes.
+
+\begin{lstlisting}[style=tsstyle,caption={Radius Circle and Markers (components/CinemaMap.tsx)},label={lst:map}]
+<MapView
+  ref={mapRef}
+  style={StyleSheet.absoluteFill}
+  initialRegion={regionForRadius(center, radiusKm)}
+  showsUserLocation
+>
+  <Marker coordinate={center} title="Está aqui" pinColor="blue" />
+  <Circle
+    center={center}
+    radius={radiusKm * 1000}
+    strokeColor="rgba(33, 150, 243, 0.8)"
+    fillColor="rgba(33, 150, 243, 0.12)"
+    strokeWidth={2}
+  />
+  {cinemas.map((cinema) => (
+    <Marker
+      key={`${cinema.id}-${cinema.id === selectedId}`}
+      coordinate={{ latitude: cinema.latitude, longitude: cinema.longitude }}
+      title={cinema.name}
+      pinColor={cinema.id === selectedId ? theme.primary : theme.secondary}
+      onPress={() => onSelect(cinema)}
+    />
+  ))}
+</MapView>
+\end{lstlisting}
+
+\clearpage
+\subsection{Pure TypeScript Collection Sorting and Filtering}
+Listing \ref{lst:filter-sorter} shows the US9 domain service. It never mutates its input, and it places unrated movies after rated ones in both directions.
+
+\begin{lstlisting}[style=tsstyle,caption={Filtering and Sorting Service (models/SavedMovieFilterSorter.ts)},label={lst:filter-sorter}]
+function compareByRating(a: SavedMovie, b: SavedMovie, descending: boolean): number {
+  const scoreA = a.rating?.score;
+  const scoreB = b.rating?.score;
+  if (scoreA === undefined && scoreB === undefined) return compareTitleAsc(a, b);
+  if (scoreA === undefined) return 1;
+  if (scoreB === undefined) return -1;
+  if (scoreA !== scoreB) return descending ? scoreB - scoreA : scoreA - scoreB;
+  return compareTitleAsc(a, b);
+}
+
+export class SavedMovieFilterSorter {
+  static filterAndSort(
+    movies: readonly SavedMovie[] | null | undefined,
+    statusFilter: WatchStatus | null,
+    query: string,
+    sortOption: SavedMovieSortOption
+  ): SavedMovie[] {
+    const filtered = this.filter(movies, statusFilter, query);
+    return this.sort(filtered, sortOption); // sorts a copy, never the input
+  }
+}
+\end{lstlisting}
+
+\newpage
+
+% ====================================================================
+\section{Tests: Automated Verification and Quality Assurance}
+% ====================================================================
+
+As in the Android version, testability drove the architecture. Every rule that can be expressed without the framework lives in \texttt{src/models/}, so Jest runs it directly in Node.js, without an emulator, a device or mocks of native modules.
+
+\subsection{Testing Strategy}
+The verification strategy has three layers:
+\begin{enumerate}[label=\textbf{\arabic*.}]
+    \item \textbf{Unit tests of the domain layer:} validation boundaries and error cases for lists, saved movies, preferences and statistics.
+    \item \textbf{Unit tests of mappers and algorithms:} conversion of TMDB and Foursquare payloads, trailer selection, deep link construction, the cinema quality filter, the shake detector and the suggestion pool, sorting and filtering, and share text formatting. Foursquare tests use real responses recorded near ISEP.
+    \item \textbf{Static and functional checks:} \texttt{npx tsc --noEmit} with \texttt{strict} mode before every merge, an Android bundle export, and manual tests on a physical device through Expo Go.
+\end{enumerate}
+
+\subsection{Automated Test Suite Breakdown}
+Table \ref{tab:test-suites} lists the 13 Jest suites, with a total of \textbf{93 unit tests} and no failures.
+
+\begin{table}[H]
+\caption{Jest Test Suite Breakdown}
+\label{tab:test-suites}
+\centering\scriptsize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.2cm}
+                    >{\centering\arraybackslash}p{1.4cm}
+                    >{\centering\arraybackslash}p{1.6cm}
+                    >{\raggedright\arraybackslash}p{4.4cm}@{}}
+\hline
+\textbf{Test Suite} & \textbf{Tests} & \textbf{Status} & \textbf{Component Under Test} \\
+\hline
+\texttt{DomainValidator.test.ts}        & 5  & Pass & Email, password and list name rules \\
+\texttt{MovieListModel.test.ts}         & 3  & Pass & List creation and mapping (US2) \\
+\texttt{SavedMovieModel.test.ts}        & 5  & Pass & Saved movie and rating rules (US3) \\
+\texttt{TmdbMapper.test.ts}             & 7  & Pass & TMDB DTO mapping and Discover params (US4) \\
+\texttt{ListMembership.test.ts}         & 3  & Pass & List chips on search results (US4) \\
+\texttt{FoursquareMapper.test.ts}       & 12 & Pass & Mapping, quality filter, directions (US5) \\
+\texttt{ShakeSuggestion.test.ts}        & 12 & Pass & Shake detector and suggestion pool (US6) \\
+\texttt{UserMovieStats.test.ts}         & 2  & Pass & Collection statistics (US7) \\
+\texttt{UserPreferencesModel.test.ts}   & 23 & Pass & Preference defaults and ranges (US8) \\
+\texttt{RegionOptions.test.ts}          & 3  & Pass & Region list and search (US8) \\
+\texttt{SavedMovieFilterSorter.test.ts} & 6  & Pass & Comparators and filters (US9) \\
+\texttt{TrailerSelection.test.ts}       & 8  & Pass & Trailer choice and links (US10) \\
+\texttt{MovieShareFormatter.test.ts}    & 4  & Pass & Share text formatting (US11) \\
+\hline
+\textbf{Total: 13 suites}               & \textbf{93} & \textbf{0 Failures} & \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Representative Automated Test Implementations}
+Listing \ref{lst:shake-test} shows tests for the shake detector. Synthetic samples are fed with explicit timestamps, so the timing rules (two peaks within 900 ms, 1200 ms cooldown) are checked deterministically, which would be impossible with a real sensor.
+
+\begin{lstlisting}[style=tsstyle,caption={Jest Tests for Shake Detection (ShakeSuggestion.test.ts)},label={lst:shake-test}]
+const REST = [0, 0, 1] as const;  // device lying still: 1 g on the z axis
+const SPIKE = [3, 2, 1] as const; // about 3.74 g
+
+function feed(detector: ShakeDetector, samples: [readonly number[], number][]): boolean[] {
+  return samples.map(([[x, y, z], t]) => detector.onSample(x, y, z, t));
+}
+
+describe('ShakeDetector (US6 AC01/AC02)', () => {
+  it('triggers on two peaks inside 900 ms', () => {
+    const detector = new ShakeDetector(3.2);
+    expect(feed(detector, [[SPIKE, 0], [REST, 100], [SPIKE, 400]])).toEqual([false, false, true]);
+  });
+
+  it('counts a long spike over several samples as one peak', () => {
+    const detector = new ShakeDetector(3.2);
+    expect(feed(detector, [[SPIKE, 0], [SPIKE, 100], [SPIKE, 200]])).toEqual([false, false, false]);
+  });
+
+  it('does not trigger when the peaks are more than 900 ms apart', () => {
+    const detector = new ShakeDetector(3.2);
+    expect(feed(detector, [[SPIKE, 0], [REST, 100], [SPIKE, 1000]])).toEqual([false, false, false]);
+  });
+});
+\end{lstlisting}
+
+\subsection{Physical Device Execution}
+Besides the automated tests, the application was run on a physical Android smartphone through Expo Go:
+\begin{itemize}
+    \item \textbf{Authentication and Firestore:} registration, login, list management and ratings were exercised against the shared Firebase project. Device testing revealed that a rating given to a movie in one list was not visible in other lists containing the same movie; this was fixed by updating every copy in a single Firestore batch.
+    \item \textbf{Location and Map:} the permission flow, the radius circle and the cinema markers were validated in Porto. Device testing also revealed the non-cinema entries that led to the quality filter in Listing \ref{lst:cinema-filter}.
+    \item \textbf{Preferences:} theme, region and filter changes were confirmed to persist across restarts and to propagate immediately to the open screens.
+    \item \textbf{Accelerometer:} in Expo Go, shaking the phone opens the developer menu by default, so the shake gesture must be disabled in the Expo Go settings before testing US6. The detection rules themselves are covered by the unit tests above.
+\end{itemize}
+
+\newpage
+
+% ====================================================================
+\section{Conclusion}
+% ====================================================================
+This report presented the specification, design, implementation and verification of \textbf{CineTrackReact}. All 11 User Stories of the Android version were reimplemented in React Native with TypeScript, verified by 93 automated unit tests and by manual tests on a physical device.
+
+The main lessons from moving the same product from native Android to React Native are:
+\begin{itemize}
+    \item \textbf{Architecture carries over:} keeping the domain in pure TypeScript preserved the MVC separation of the Android version and kept the business rules testable in milliseconds under Jest.
+    \item \textbf{Hooks replace the lifecycle:} \texttt{useFocusEffect}, \texttt{AppState} and effect cleanups give the same resource discipline as \texttt{onResume()}/\texttt{onPause()}, but the cleanup is written next to the subscription, which makes leaks easier to avoid.
+    \item \textbf{Asynchrony is explicit:} \texttt{async}/\texttt{await} with \texttt{AbortController} replaced Retrofit callbacks, and cancellation prevents stale responses from overwriting newer ones.
+    \item \textbf{One code base, two platforms:} the only platform-specific code is in deep links (YouTube, maps), handled in small pure functions with web fallbacks.
+\end{itemize}
+
+Future work could add offline caching of movie details, push notifications for theatrical releases, and end-to-end tests of the screens with React Native Testing Library.
+
+\newpage
+
+% ====================================================================
+% REFERENCES
+% ====================================================================
+\renewcommand{\refname}{References}
+
+\begin{thebibliography}{9}
+
+\bibitem{sousa_dssmv_2026}
+P.~B. Sousa, ``Lecture Slides and Pedagogical Guidelines for DSSMV (Desenvolvimento de Software e Sistemas M\'oveis),'' Instituto Superior de Engenharia do Porto (ISEP), Polytechnic of Porto, 2026.
+
+\bibitem{react_native_docs}
+Meta Platforms, Inc., ``React Native Documentation,'' \url{https://reactnative.dev/docs/getting-started}.
+
+\bibitem{expo_docs}
+Expo, ``Expo Documentation (SDK 58),'' \url{https://docs.expo.dev}.
+
+\bibitem{react_navigation_docs}
+React Navigation, ``React Navigation 7 Documentation,'' \url{https://reactnavigation.org/docs/getting-started}.
+
+\bibitem{firebase_js_docs}
+Google LLC, ``Firebase JavaScript SDK Documentation,'' \url{https://firebase.google.com/docs/web/setup}.
+
+\bibitem{tmdb_api}
+The Movie Database (TMDB), ``TMDB REST API Documentation v3,'' \url{https://developer.themoviedb.org/docs}.
+
+\bibitem{fsq_places_api}
+Foursquare Labs, Inc., ``Foursquare Places API Documentation (v2025-06-17),'' \url{https://docs.foursquare.com/developer/reference/places-api-overview}.
+
+\bibitem{rn_maps_docs}
+react-native-maps contributors, ``react-native-maps,'' \url{https://github.com/react-native-maps/react-native-maps}.
+
+\bibitem{jest_docs}
+Jest, ``Jest Documentation,'' \url{https://jestjs.io/docs/getting-started}.
+
+\end{thebibliography}
+
+\end{document}
