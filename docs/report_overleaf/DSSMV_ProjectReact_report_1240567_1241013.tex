@@ -7,6 +7,7 @@
 
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
+\IfFileExists{lmodern.sty}{\usepackage{lmodern}}{\usepackage{ae}}
 \usepackage{amsmath}
 \usepackage{amssymb}
 \setcounter{tocdepth}{3}
@@ -46,6 +47,8 @@
   literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
            {ã}{{\~a}}1 {õ}{{\~o}}1 {ç}{{\c{c}}}1 {ê}{{\^e}}1 {à}{{\`a}}1
 }
+
+\AtBeginDocument{\renewcommand{\thelstlisting}{\arabic{lstlisting}}}
 
 \newcommand{\keywords}[1]{\par\addvspace\baselineskip
 \noindent\keywordname\enspace\ignorespaces#1}
@@ -94,7 +97,7 @@ This technical report documents the design, architecture, and implementation of 
 % ====================================================================
 \section{Context and Project Scope}
 % ====================================================================
-The first moment of the DSSMV project produced \textbf{CineTrack}, a native Android application written in Java~21 that merges movie discovery, cloud-synced personal lists, hardware sensors, and cinema mapping. The second moment, documented here, asks for the same product built with a cross-platform technology. \textbf{CineTrackReact} reimplements all 11 User Stories in React Native, so that one TypeScript code base runs on Android and iOS, while sharing the same Firebase backend as the Android version.
+The first moment of the DSSMV project \cite{sousa_dssmv_2026} produced \textbf{CineTrack}, a native Android application written in Java~21 that merges movie discovery, cloud-synced personal lists, hardware sensors, and cinema mapping. The second moment, documented here, asks for the same product built with a cross-platform technology. \textbf{CineTrackReact} reimplements all 11 User Stories in React Native \cite{react_native_docs} with Expo \cite{expo_docs}, so that one TypeScript code base runs on Android and iOS, while sharing the same Firebase backend \cite{firebase_js_docs} as the Android version.
 
 Moving from native Android to React Native changes how the classic mobile constraints are met. There is no \texttt{Activity} lifecycle with \texttt{onResume()} and \texttt{onPause()}; instead, screens are function components whose side effects live in hooks. The single JavaScript thread must never be blocked, since it drives both the application logic and the rendering bridge. CineTrackReact therefore follows four principles, mirroring those of the Android version:
 \begin{enumerate}[label=\textbf{\arabic*.}]
@@ -129,8 +132,6 @@ Unit tests & Jest 30 with ts-jest & JUnit 5 \\
 \hline
 \end{tabular}
 \end{table}
-
-\newpage
 
 % ====================================================================
 \section{Analysis: Requirements, Domain Modeling, and Glossary}
@@ -185,10 +186,11 @@ The domain model enforces the following business invariants, all validated in pu
 \begin{itemize}
     \item \textbf{User and MovieList Ownership:} A \texttt{User} owns zero or more \texttt{MovieList} entities, stored under \texttt{users/\{uid\}/lists/\{listId\}}. Each list holds any number of \texttt{SavedMovie} documents in a \texttt{movies} subcollection.
     \item \textbf{WatchStatus Progression:} Every saved movie has one of \texttt{PLAN\_TO\_WATCH}, \texttt{WATCHING}, \texttt{WATCHED} or \texttt{FAVORITE}.
-    \item \textbf{Rating Interval and Consistency:} A rating score satisfies $1.0 \le \mathrm{score} \le 5.0$ in steps of $0.5$; invalid values raise \texttt{InvalidDataError}. Since the same movie may be saved in several lists, its rating is kept identical across every copy.
+    \item \textbf{Rating Interval and Consistency:} A rating score satisfies $1.0 \le \mathrm{score} \le 5.0$ in steps of $0.5$; invalid values raise \texttt{InvalidRatingError}. Since the same movie may be saved in several lists, its rating is kept identical across every copy.
     \item \textbf{Preference Bounds:} The cinema search radius lies within $1 \le \mathrm{radius} \le 100$ km, the minimum TMDB rating within $[0, 10]$, the minimum release year is $0$ or at least $1888$, and the shake threshold is positive.
 \end{itemize}
 
+\clearpage
 \subsection{Technical and Domain Glossary}
 Table \ref{tab:glossary} defines the terminology used in the documentation and the code.
 
@@ -256,7 +258,7 @@ Figure \ref{fig:cd} shows the class diagram of the domain layer and the services
 \end{center}
 
 \subsection{User Interface Flow}
-Figure \ref{fig:ui-flow} shows the navigation flow. The \texttt{AuthContext} decides which navigator is mounted: the authentication stack (login and registration) or the main stack, which contains four bottom tabs (Lists, Search, Cinemas, Profile) plus the list details and movie details screens. The application opens on the Search tab. Because the stacks are swapped reactively, logging out unmounts every private screen and the back button cannot return to them.
+Figure \ref{fig:ui-flow} shows the navigation flow built with React Navigation \cite{react_navigation_docs}. The \texttt{AuthContext} decides which navigator is mounted: the authentication stack (login and registration) or the main stack, which contains four bottom tabs (Lists, Search, Cinemas, Profile) plus the list details and movie details screens. The application opens on the Search tab. Because the stacks are swapped reactively, logging out unmounts every private screen and the back button cannot return to them.
 
 \begin{center}
     \includegraphics[width=0.88\textwidth,height=0.42\textheight,keepaspectratio]{figures/global-artifacts/ui_flow.pdf}
@@ -382,7 +384,7 @@ Each User Story is presented below with its specification table, its Use Case Di
         4. The score is validated in the domain layer, then a Firestore batch updates every copy of the movie. \newline
         5. \texttt{TmdbService.submitGuestRating} posts the score to TMDB, converting stars to the $[2, 10]$ scale. \\
         \textbf{Alternative path} &
-        Invalid scores raise \texttt{InvalidDataError}. Removing a movie asks for confirmation; the TMDB guest rating is deleted only when no other list still contains the movie. \\
+        Invalid scores raise \texttt{InvalidRatingError}. Removing a movie asks for confirmation; the TMDB guest rating is deleted only when no other list still contains the movie. \\
         \hline
     \end{tabular}
 \end{center}
@@ -417,7 +419,7 @@ Each User Story is presented below with its specification table, its Use Case Di
         \textbf{Actor}          & User \\
         \hline
         \textbf{Use case name}  & Search Movies and Streaming Providers \\
-        \textbf{Description}    & Allows the user to search the TMDB catalog by title and to see where each movie can be streamed, rented or bought in the selected region. \\
+        \textbf{Description}    & Allows the user to search the TMDB catalog \cite{tmdb_api} by title and to see where each movie can be streamed, rented or bought in the selected region. \\
         \textbf{Precondition}   & Internet connectivity; TMDB key configured in \texttt{.env}. \\
         \textbf{Post-condition} & Results are shown in a \texttt{FlatList}; the details screen shows the providers for the preferred region. \\
         \textbf{Main flow}      &
@@ -510,14 +512,14 @@ Each User Story is presented below with its specification table, its Use Case Di
         \hline
         \textbf{Use case name}  & Shake to Suggest \\
         \textbf{Description}    & Suggests a random movie that matches the user's preferences (minimum rating, minimum year, streaming services) when the phone is shaken. \\
-        \textbf{Precondition}   & Device with an accelerometer; Lists screen focused and app in the foreground. \\
+        \textbf{Precondition}   & Device with an accelerometer; any of the four main tabs focused and app in the foreground. \\
         \textbf{Post-condition} & A haptic pulse is emitted and a single suggestion modal is shown, never stacked. \\
         \textbf{Main flow}      &
-        1. When the Lists screen is focused, \texttt{useShakeToSuggest} preloads a page of TMDB Discover results into \texttt{MovieSuggestionPool}. \newline
+        1. While the main tabs navigator is focused, \texttt{useShakeToSuggest} preloads a page of TMDB Discover results into \texttt{MovieSuggestionPool}. \newline
         2. User shakes the phone; \texttt{useShakeDetector} feeds each sample to \texttt{ShakeDetector}. \newline
         3. Two peaks above the threshold within 900 ms trigger a shake, followed by a 1200 ms cooldown. \newline
         4. \texttt{expo-haptics} emits a medium impact and an unseen movie is drawn from the pool. \newline
-        5. \texttt{ShakeSuggestionModal} shows the poster, rating and synopsis, with "Another suggestion" and "View details". \\
+        5. \texttt{ShakeSuggestionModal} shows the poster, rating and synopsis, with "Another suggestion", a share action and "View details". \\
         \textbf{Alternative path} &
         When fewer than five unseen movies remain, the next Discover page is fetched in the background. Changing the filters in the preferences resets the pool. A shuffle button offers the same action without shaking. \\
         \hline
@@ -739,7 +741,7 @@ Each User Story is presented below with its specification table, its Use Case Di
         \textbf{Precondition}   & A movie or list is open. \\
         \textbf{Post-condition} & The Android or iOS share sheet is shown with the formatted text. \\
         \textbf{Main flow}      &
-        1. User taps the share icon on the movie details screen, on a saved movie card, or on the list header. \newline
+        1. User taps the share icon on the movie details screen, on a saved movie card, on the list header, or on the shake suggestion modal. \newline
         2. The pure \texttt{MovieShareFormatter} builds the message with title, year, rating, comment and TMDB link. \newline
         3. \texttt{ShareService} calls \texttt{Share.share(\{ title, message \})}. \newline
         4. User chooses the target app. \\
@@ -811,6 +813,7 @@ export class ShakeDetector {
 }
 \end{lstlisting}
 
+\clearpage
 \subsection{Hardware Sensor Lifecycle: Focus and Application State}
 In React Native there is no \texttt{onResume()}/\texttt{onPause()}. Listing \ref{lst:shake-hook} shows how \texttt{useShakeDetector} obtains the same guarantee: the accelerometer is subscribed when the screen gains focus and the app is active, removed when the app goes to the background, and removed again in the cleanup that React Navigation runs when the screen loses focus.
 
@@ -854,7 +857,7 @@ The \texttt{enabled} flag is false while the suggestion modal is open, which pre
 
 \clearpage
 \subsection{Geospatial Search: Foursquare Places API}
-Listing \ref{lst:foursquare} shows the REST client for the current Foursquare Places API, with Bearer authentication, the version header \texttt{2025-06-17} and the \textit{Movie Theater} category. The \texttt{AbortSignal} lets the screen cancel the request when the user leaves or the location changes.
+Listing \ref{lst:foursquare} shows the REST client for the current Foursquare Places API \cite{fsq_places_api}, with Bearer authentication, the version header \texttt{2025-06-17} and the \textit{Movie Theater} category. The \texttt{AbortSignal} lets the screen cancel the request when the user leaves or the location changes.
 
 \begin{lstlisting}[style=tsstyle,caption={Foursquare Places REST Client, simplified (api/foursquareService.ts)},label={lst:foursquare}]
 const MOVIE_THEATER_CATEGORY_ID = '4bf58dd8d48988d17f941735';
@@ -886,6 +889,7 @@ export const FoursquareService = {
 };
 \end{lstlisting}
 
+\clearpage
 During device testing, the Movie Theater category still returned some entries that are not cinemas, such as yearly film festival events and abandoned places with no contact data. Listing \ref{lst:cinema-filter} shows the pure rule added to \texttt{FoursquareMapper} to discard them. An entry is dropped when its name ends in a year, or when it has no address, website or phone and has not been refreshed in two years. Checking the address alone was not enough, because some real cinemas have no address in Foursquare.
 
 \begin{lstlisting}[style=tsstyle,caption={Cinema Result Quality Filter (models/FoursquareMapper.ts)},label={lst:cinema-filter}]
@@ -903,7 +907,7 @@ export function isLikelyNotACinema(dto: FsqPlaceDto, now: Date): boolean {
 \end{lstlisting}
 
 \subsection{Interactive Map: react-native-maps}
-The Android version used OSMDroid. CineTrackReact uses \texttt{react-native-maps}, which renders the native map component of each platform. Listing \ref{lst:map} shows the user marker and the radius circle, equivalent to the translucent OSMDroid polygon. Each cinema marker uses a key that includes its selection state, because Android does not repaint a marker when only its colour changes.
+The Android version used OSMDroid. CineTrackReact uses \texttt{react-native-maps} \cite{rn_maps_docs}, which renders the native map component of each platform. Listing \ref{lst:map} shows the user marker and the radius circle, equivalent to the translucent OSMDroid polygon. Each cinema marker uses a key that includes its selection state, because Android does not repaint a marker when only its colour changes.
 
 \begin{lstlisting}[style=tsstyle,caption={Radius Circle and Markers (components/CinemaMap.tsx)},label={lst:map}]
 <MapView
@@ -966,7 +970,7 @@ export class SavedMovieFilterSorter {
 \section{Tests: Automated Verification and Quality Assurance}
 % ====================================================================
 
-As in the Android version, testability drove the architecture. Every rule that can be expressed without the framework lives in \texttt{src/models/}, so Jest runs it directly in Node.js, without an emulator, a device or mocks of native modules.
+As in the Android version, testability drove the architecture. Every rule that can be expressed without the framework lives in \texttt{src/models/}, so Jest \cite{jest_docs} runs it directly in Node.js, without an emulator, a device or mocks of native modules.
 
 \subsection{Testing Strategy}
 The verification strategy has three layers:
@@ -1009,6 +1013,7 @@ Table \ref{tab:test-suites} lists the 13 Jest suites, with a total of \textbf{93
 \end{tabular}
 \end{table}
 
+\clearpage
 \subsection{Representative Automated Test Implementations}
 Listing \ref{lst:shake-test} shows tests for the shake detector. Synthetic samples are fed with explicit timestamps, so the timing rules (two peaks within 900 ms, 1200 ms cooldown) are checked deterministically, which would be impossible with a real sensor.
 
