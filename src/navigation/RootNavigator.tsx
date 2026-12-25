@@ -1,10 +1,13 @@
 import React, { useMemo } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { DarkTheme, DefaultTheme, NavigationContainer, Theme } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createNativeStackNavigator, NativeStackScreenProps } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
+import { ShakeSuggestionModal } from '../components/ShakeSuggestionModal';
 import { useAuth } from '../contexts/AuthContext';
+import { ShakeTriggerProvider } from '../contexts/ShakeContext';
+import { useShakeToSuggest } from '../hooks/useShakeToSuggest';
 import { LoginScreen } from '../screens/LoginScreen';
 import { RegisterScreen } from '../screens/RegisterScreen';
 import { CinemasScreen } from '../screens/CinemasScreen';
@@ -13,7 +16,7 @@ import { ListDetailsScreen } from '../screens/ListDetailsScreen';
 import { MovieDetailsScreen } from '../screens/MovieDetailsScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { SearchScreen } from '../screens/SearchScreen';
-import { AuthStackParamList, MainTabParamList, RootStackParamList } from '../types';
+import { AuthStackParamList, MainTabParamList, Movie, RootStackParamList } from '../types';
 import { useAppTheme, usePreferences } from '../contexts/PreferencesContext';
 
 const AuthStack = createNativeStackNavigator<AuthStackParamList>();
@@ -29,36 +32,54 @@ function AuthNavigator() {
   );
 }
 
-function MainTabs() {
+function MainTabs({ navigation }: NativeStackScreenProps<RootStackParamList, 'MainTabs'>) {
   const theme = useAppTheme();
+  const shake = useShakeToSuggest();
+
+  const handleOpenSuggestion = (movie: Movie) => {
+    shake.close();
+    navigation.navigate('MovieDetails', { movieId: movie.id, title: movie.title });
+  };
 
   return (
-    <Tab.Navigator
-      initialRouteName="SearchTab"
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        tabBarStyle: {
-          backgroundColor: theme.surface,
-          borderTopColor: theme.border,
-        },
-        tabBarActiveTintColor: theme.primary,
-        tabBarInactiveTintColor: theme.textSecondary,
-        tabBarIcon: ({ color, size }) => {
-          const iconMap: Record<keyof MainTabParamList, keyof typeof Ionicons.glyphMap> = {
-            ListsTab: 'film-outline',
-            SearchTab: 'search-outline',
-            CinemasTab: 'location-outline',
-            ProfileTab: 'person-outline',
-          };
-          return <Ionicons name={iconMap[route.name]} size={size} color={color} />;
-        },
-      })}
-    >
-      <Tab.Screen name="ListsTab" component={ListsScreen} options={{ title: 'Listas' }} />
-      <Tab.Screen name="SearchTab" component={SearchScreen} options={{ title: 'Pesquisar' }} />
-      <Tab.Screen name="CinemasTab" component={CinemasScreen} options={{ title: 'Cinemas' }} />
-      <Tab.Screen name="ProfileTab" component={ProfileScreen} options={{ title: 'Perfil' }} />
-    </Tab.Navigator>
+    <ShakeTriggerProvider onSuggest={shake.suggest}>
+      <Tab.Navigator
+        initialRouteName="SearchTab"
+        screenOptions={({ route }) => ({
+          headerShown: false,
+          tabBarStyle: {
+            backgroundColor: theme.surface,
+            borderTopColor: theme.border,
+          },
+          tabBarActiveTintColor: theme.primary,
+          tabBarInactiveTintColor: theme.textSecondary,
+          tabBarIcon: ({ color, size }) => {
+            const iconMap: Record<keyof MainTabParamList, keyof typeof Ionicons.glyphMap> = {
+              ListsTab: 'film-outline',
+              SearchTab: 'search-outline',
+              CinemasTab: 'location-outline',
+              ProfileTab: 'person-outline',
+            };
+            return <Ionicons name={iconMap[route.name]} size={size} color={color} />;
+          },
+        })}
+      >
+        <Tab.Screen name="ListsTab" component={ListsScreen} options={{ title: 'Listas' }} />
+        <Tab.Screen name="SearchTab" component={SearchScreen} options={{ title: 'Pesquisar' }} />
+        <Tab.Screen name="CinemasTab" component={CinemasScreen} options={{ title: 'Cinemas' }} />
+        <Tab.Screen name="ProfileTab" component={ProfileScreen} options={{ title: 'Perfil' }} />
+      </Tab.Navigator>
+
+      <ShakeSuggestionModal
+        visible={shake.isModalVisible}
+        status={shake.status}
+        movie={shake.suggestion}
+        error={shake.error}
+        onClose={shake.close}
+        onAnother={() => void shake.suggest()}
+        onOpenDetails={handleOpenSuggestion}
+      />
+    </ShakeTriggerProvider>
   );
 }
 
