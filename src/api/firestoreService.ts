@@ -237,6 +237,20 @@ export const FirestoreService = {
     await batch.commit();
   },
 
+  /** Updates the rating on every copy of a TMDB movie across all user lists, if any exist. */
+  async updateRatingAcrossLists(userId: string, tmdbId: number, rating: Rating): Promise<number> {
+    if (tmdbId <= 0) return 0;
+    const copies = await findMovieCopies(userId, tmdbId);
+    if (copies.length === 0) return 0;
+
+    const batch = writeBatch(db);
+    for (const copy of copies) {
+      batch.update(copy.ref, ratingFields(rating));
+    }
+    await batch.commit();
+    return copies.length;
+  },
+
   /** TMDB id to the names of the user's lists containing that movie (search pills). */
   async getMovieListMembership(userId: string): Promise<Record<number, string[]>> {
     const listsSnap = await getDocs(collection(db, 'users', userId, 'lists'));

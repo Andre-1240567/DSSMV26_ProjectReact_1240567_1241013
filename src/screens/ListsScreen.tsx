@@ -15,11 +15,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { FirestoreService } from '../api/firestoreService';
 import { CreateListModal } from '../components/CreateListModal';
 import { ListCard } from '../components/ListCard';
-import { ShakeSuggestionModal } from '../components/ShakeSuggestionModal';
 import { Spacing } from '../constants/theme';
 import { useAuth } from '../contexts/AuthContext';
-import { useShakeToSuggest } from '../hooks/useShakeToSuggest';
-import { Movie, MovieList, RootStackParamList } from '../types';
+import { useShakeTrigger } from '../contexts/ShakeContext';
+import { MovieList, RootStackParamList } from '../types';
 import { useAppTheme } from '../contexts/PreferencesContext';
 
 /**
@@ -34,7 +33,7 @@ export function ListsScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isCreateModalVisible, setIsCreateModalVisible] = useState(false);
-  const shake = useShakeToSuggest();
+  const triggerShakeSuggestion = useShakeTrigger();
 
   useEffect(() => {
     if (!user?.userId) {
@@ -99,11 +98,6 @@ export function ListsScreen() {
     });
   };
 
-  const handleOpenSuggestion = (movie: Movie) => {
-    shake.close();
-    navigation.navigate('MovieDetails', { movieId: movie.id, title: movie.title });
-  };
-
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
       <View style={styles.header}>
@@ -118,7 +112,7 @@ export function ListsScreen() {
           </Text>
         </View>
         <Pressable
-          onPress={() => void shake.suggest()}
+          onPress={() => void triggerShakeSuggestion()}
           hitSlop={10}
           style={[styles.suggestButton, { backgroundColor: theme.surfaceVariant }]}
           accessibilityLabel="Sugerir um filme aleatório"
@@ -177,16 +171,6 @@ export function ListsScreen() {
         visible={isCreateModalVisible}
         onClose={() => setIsCreateModalVisible(false)}
         onCreate={handleCreateList}
-      />
-
-      <ShakeSuggestionModal
-        visible={shake.isModalVisible}
-        status={shake.status}
-        movie={shake.suggestion}
-        error={shake.error}
-        onClose={shake.close}
-        onAnother={() => void shake.suggest()}
-        onOpenDetails={handleOpenSuggestion}
       />
     </SafeAreaView>
   );

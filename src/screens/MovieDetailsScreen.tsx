@@ -13,13 +13,16 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { FirestoreService } from '../api/firestoreService';
 import { ShareService } from '../api/shareService';
 import { isAbortError, TmdbService } from '../api/tmdbService';
 import { AddToListModal } from '../components/AddToListModal';
 import { ProviderBadge } from '../components/ProviderBadge';
 import { RatingModal } from '../components/RatingModal';
 import { Spacing } from '../constants/theme';
+import { useAuth } from '../contexts/AuthContext';
 import { useAppTheme, usePreferences } from '../contexts/PreferencesContext';
+import { createRatingEntity } from '../models/SavedMovieModel';
 import { TmdbMapper } from '../models/TmdbMapper';
 import { buildYouTubeAppUrl, buildYouTubeWebUrl } from '../models/TrailerLinks';
 import { Movie, RootStackParamList, WatchProvider } from '../types';
@@ -66,6 +69,7 @@ async function openYouTubeTrailer(videoKey: string): Promise<void> {
  */
 export function MovieDetailsScreen({ route, navigation }: Props) {
   const { movieId } = route.params;
+  const { user } = useAuth();
   const theme = useAppTheme();
   const { preferences } = usePreferences();
   const region = preferences.defaultRegion;
@@ -127,9 +131,25 @@ export function MovieDetailsScreen({ route, navigation }: Props) {
     }
   };
 
-  const handleSubmitTmdbRating = async (score: number) => {
-    await TmdbService.submitGuestRating(movieId, score);
-    Alert.alert('Avaliação enviada', `A sua nota (${score.toFixed(1)} ★) foi submetida no TMDB.`);
+  const handleSubmitTmdbRating = async (score: number, comment: string) => {
+    const rating = createRatingEntity(score, comment);
+    await TmdbService.submitGuestRating(movieId, rating.score);
+
+    let syncedLists = 0;
+    if (user?.userId) {
+      try {
+        syncedLists = await FirestoreService.updateRatingAcrossLists(user.userId, movieId, rating);
+      } catch {
+        // TMDB submission already succeeded; Firestore list sync is best-effort
+      }
+    }
+
+    Alert.alert(
+      'Avaliação enviada',
+      syncedLists > 0
+        ? `A sua nota (${rating.score.toFixed(1)} ★) foi submetida no TMDB e sincronizada nas suas listas.`
+        : `A sua nota (${rating.score.toFixed(1)} ★) foi submetida no TMDB.`
+    );
   };
 
   useEffect(() => {

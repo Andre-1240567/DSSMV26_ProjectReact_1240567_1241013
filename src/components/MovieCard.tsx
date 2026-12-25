@@ -60,8 +60,8 @@ function MovieCardComponent({ movie, onPress, listNames = [] }: MovieCardProps) 
         </View>
         {pills.shown.length > 0 ? (
           <View style={styles.pills} accessibilityLabel={`Já nas listas: ${listNames.join(', ')}`}>
-            {pills.shown.map((name) => (
-              <View key={name} style={[styles.pill, { backgroundColor: theme.surfaceVariant }]}>
+            {pills.shown.map((name, index) => (
+              <View key={`${name}-${index}`} style={[styles.pill, { backgroundColor: theme.surfaceVariant }]}>
                 <Ionicons name="albums-outline" size={11} color={theme.primary} />
                 <Text style={[styles.pillText, { color: theme.textSecondary }]} numberOfLines={1}>
                   {name}
