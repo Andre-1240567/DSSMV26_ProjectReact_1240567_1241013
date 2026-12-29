@@ -5,7 +5,8 @@ import { Accelerometer } from 'expo-sensors';
 import * as Haptics from 'expo-haptics';
 import { ShakeDetector } from '../models/ShakeDetector';
 
-const UPDATE_INTERVAL_MS = 100;
+/** About 16 Hz, the same rate as SENSOR_DELAY_UI in the Android version. */
+const UPDATE_INTERVAL_MS = 60;
 
 interface UseShakeDetectorOptions {
   /** Shake threshold in g, from the user's preferences. */
@@ -52,7 +53,9 @@ export function useShakeDetector({ threshold, enabled, onShake }: UseShakeDetect
         subscription = null;
       };
 
-      if (AppState.currentState === 'active') start();
+      // Screens only gain focus in the foreground. AppState.currentState is not trusted here
+      // because on Android it can still read 'background' right after a cold start.
+      start();
       const appStateSubscription = AppState.addEventListener('change', (state) => {
         if (state === 'active') start();
         else stop();
