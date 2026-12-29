@@ -12,10 +12,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import MapView from 'react-native-maps';
 import { FoursquareService } from '../api/foursquareService';
 import { CinemaCard } from '../components/CinemaCard';
-import { CinemaMap } from '../components/CinemaMap';
+import { CinemaMap, CinemaMapHandle } from '../components/CinemaMap';
 import { Spacing } from '../constants/theme';
 import { useAppTheme, usePreferences } from '../contexts/PreferencesContext';
 import { useLocation } from '../hooks/useLocation';
@@ -30,7 +29,6 @@ const VIEW_MODES: { mode: ViewMode; label: string; icon: React.ComponentProps<ty
   { mode: 'list', label: 'Lista', icon: 'list-outline' },
 ];
 
-const SELECTED_DELTA = 0.02;
 
 /**
  * Opens the native maps app, falling back to Google Maps on the web (US5 AC06).
@@ -66,7 +64,7 @@ export function CinemasScreen() {
   const [viewMode, setViewMode] = useState<ViewMode>('both');
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const mapRef = useRef<MapView | null>(null);
+  const mapRef = useRef<CinemaMapHandle | null>(null);
   const listRef = useRef<FlatList<Cinema>>(null);
 
   useEffect(() => {
@@ -94,15 +92,7 @@ export function CinemasScreen() {
   // List tap: center the map on that cinema (AC05).
   const handleSelectFromList = useCallback((cinema: Cinema) => {
     setSelectedId(cinema.id);
-    mapRef.current?.animateToRegion(
-      {
-        latitude: cinema.latitude,
-        longitude: cinema.longitude,
-        latitudeDelta: SELECTED_DELTA,
-        longitudeDelta: SELECTED_DELTA,
-      },
-      400
-    );
+    mapRef.current?.focusCinema(cinema);
   }, []);
 
   // Pin tap: highlight and scroll to the matching card.

@@ -1,12 +1,18 @@
-import React, { RefObject, useEffect } from 'react';
+import React, { RefObject, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
-import MapView, { Circle, Marker, Region } from 'react-native-maps';
+import { WebView, WebViewMessageEvent } from 'react-native-webview';
 import { useAppTheme } from '../contexts/PreferencesContext';
 import { Coordinates, formatDistance } from '../models/FoursquareMapper';
 import { Cinema } from '../types';
+import { CINEMA_MAP_HTML } from './cinemaMapHtml';
+
+/** Imperative actions the screen can call on the map. */
+export interface CinemaMapHandle {
+  focusCinema: (cinema: Cinema) => void;
+}
 
 interface CinemaMapProps {
-  mapRef: RefObject<MapView | null>;
+  mapRef: RefObject<CinemaMapHandle | null>;
   center: Coordinates;
   radiusKm: number;
   cinemas: Cinema[];
@@ -14,57 +20,80 @@ interface CinemaMapProps {
   onSelect: (cinema: Cinema) => void;
 }
 
-const KM_PER_LATITUDE_DEGREE = 111;
-
-/** Region that fits the search circle with a small margin. */
-export function regionForRadius(center: Coordinates, radiusKm: number): Region {
-  const delta = (radiusKm * 2.4) / KM_PER_LATITUDE_DEGREE;
-  return { ...center, latitudeDelta: delta, longitudeDelta: delta };
-}
+/**
+ * OpenStreetMap tile servers ask apps to identify themselves through the Referer header,
+ * which the WebView sends based on this base URL.
+ */
+const MAP_BASE_URL = 'https://github.com/Andre-1240567/DSSMV26_ProjectReact_1240567_1241013';
 
 /**
  * Interactive map with the user's position, the search radius and one pin per cinema (US5 AC04).
+ * Rendered with Leaflet and OpenStreetMap inside a WebView, so it works in Expo Go and in a
+ * standalone APK without a Google Maps API key.
  */
 export function CinemaMap({ mapRef, center, radiusKm, cinemas, selectedId, onSelect }: CinemaMapProps) {
   const theme = useAppTheme();
+  const webViewRef = useRef<WebView<object>>(null);
+  const [isReady, setIsReady] = useState(false);
 
-  // Re-frame the map when the position or the radius preference changes.
+  useImperativeHandle(mapRef, () => ({
+    focusCinema: (cinema) =>
+      webViewRef.current?.injectJavaScript(
+        `window.cinetrackFocus(${cinema.latitude}, ${cinema.longitude}); true;`
+      ),
+  }));
+
+  // Redraw the circle and the markers whenever the data or the selection changes.
   useEffect(() => {
-    mapRef.current?.animateToRegion(regionForRadius(center, radiusKm), 400);
-  }, [mapRef, center, radiusKm]);
+    if (!isReady) return;
+    const data = {
+      center,
+      radiusKm,
+      selectedId,
+      colors: { marker: theme.secondary, selected: theme.primary },
+      cinemas: cinemas.map((cinema) => ({
+        id: cinema.id,
+        name: cinema.name,
+        latitude: cinema.latitude,
+        longitude: cinema.longitude,
+        details:
+          cinema.distanceMeters !== undefined
+            ? `${formatDistance(cinema.distanceMeters)}, ${cinema.address}`
+            : cinema.address,
+      })),
+    };
+    webViewRef.current?.injectJavaScript(`window.cinetrackRender(${JSON.stringify(data)}); true;`);
+  }, [isReady, center, radiusKm, cinemas, selectedId, theme]);
+
+  const handleMessage = useCallback(
+    (event: WebViewMessageEvent) => {
+      let message: { type?: string; id?: string };
+      try {
+        message = JSON.parse(event.nativeEvent.data);
+      } catch {
+        return;
+      }
+      if (message.type === 'ready') {
+        setIsReady(true);
+      } else if (message.type === 'select') {
+        const cinema = cinemas.find((item) => item.id === message.id);
+        if (cinema) onSelect(cinema);
+      }
+    },
+    [cinemas, onSelect]
+  );
 
   return (
-    <MapView
-      ref={mapRef}
+    // The explicit generic avoids the library's default (undefined), which turns the props into never.
+    <WebView<object>
+      ref={webViewRef}
       style={StyleSheet.absoluteFill}
-      initialRegion={regionForRadius(center, radiusKm)}
-      showsUserLocation
-      showsMyLocationButton={false}
-      toolbarEnabled={false}
-    >
-      <Marker coordinate={center} title="Está aqui" pinColor="blue" />
-      <Circle
-        center={center}
-        radius={radiusKm * 1000}
-        strokeColor="rgba(33, 150, 243, 0.8)"
-        fillColor="rgba(33, 150, 243, 0.12)"
-        strokeWidth={2}
-      />
-      {cinemas.map((cinema) => (
-        <Marker
-          // Android does not repaint pinColor changes, so the key forces a new marker on selection.
-          key={`${cinema.id}-${cinema.id === selectedId}`}
-          coordinate={{ latitude: cinema.latitude, longitude: cinema.longitude }}
-          title={cinema.name}
-          description={
-            cinema.distanceMeters !== undefined
-              ? `${formatDistance(cinema.distanceMeters)}, ${cinema.address}`
-              : cinema.address
-          }
-          pinColor={cinema.id === selectedId ? theme.primary : theme.secondary}
-          onPress={() => onSelect(cinema)}
-        />
-      ))}
-    </MapView>
+      originWhitelist={['*']}
+      source={{ html: CINEMA_MAP_HTML, baseUrl: MAP_BASE_URL }}
+      onMessage={handleMessage}
+      // A reload of the page loses the drawn layers, so wait for a new 'ready' message.
+      onLoadStart={() => setIsReady(false)}
+      setSupportMultipleWindows={false}
+    />
   );
 }
