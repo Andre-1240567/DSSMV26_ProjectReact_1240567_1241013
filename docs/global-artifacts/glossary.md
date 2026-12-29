@@ -46,5 +46,5 @@ Este glossário estabelece a terminologia oficial do projeto **CineTrackReact** 
 | **`expo-location`** | Módulo Expo para pedido de permissões em tempo de execução (`requestForegroundPermissionsAsync`) e leitura de coordenadas GPS (`getCurrentPositionAsync`). |
 | **`expo-sensors` (`Accelerometer`)** | Módulo Expo para leitura contínua dos eixos $(x, y, z)$ da aceleração em múltiplos de $g$ ($g_0 \approx 9.81\text{ m/s}^2$) com deteção multi-pico e cooldown. |
 | **`expo-haptics`** | Módulo Expo que fornece feedback tátil nativo ao reconhecer o gesto *Shake to Suggest*. |
-| **Mapa Interativo (`react-native-maps`)** | Componente que apresenta o mapa nativo de cada plataforma (Google Maps no Android, Apple Maps no iOS), com marcador do utilizador, circunferência do raio de pesquisa e marcadores clicáveis dos cinemas. |
+| **Mapa Interativo (Leaflet / OpenStreetMap)** | Página Leaflet com mosaicos OpenStreetMap apresentada numa `react-native-webview`, com marcador do utilizador, circunferência do raio de pesquisa e marcadores clicáveis dos cinemas. Não precisa de chave Google Maps, por isso funciona no Expo Go e num APK próprio. |
 | **Jest & TypeScript (`tsc --noEmit`)** | Validação estática de tipos (`strict: true`) e testes unitários à camada pura de domínio (`src/models/`). |

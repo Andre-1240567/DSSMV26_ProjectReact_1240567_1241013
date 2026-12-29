@@ -87,9 +87,9 @@
 % ABSTRACT
 % ====================================================================
 \begin{abstract}
-This technical report documents the design, architecture, and implementation of \textbf{CineTrackReact} (\textit{ProjectReact}), the cross-platform successor of the native Android CineTrack application, developed for the Software Development and Mobile Systems (\textit{DSSMV}) course unit at ISEP. The application was rebuilt from scratch in React Native with Expo and TypeScript, keeping the same functional scope of 11 User Stories while running on both Android and iOS from a single code base. The report presents the requirements, domain model, glossary, class diagram, navigation flow, use case specifications, and design sequence diagrams. It then describes the main technical solutions: an MVC architecture adapted to React, with pure TypeScript domain models isolated from React Native; asynchronous REST communication with The Movie Database (TMDB) and the Foursquare Places API through \texttt{fetch} with request cancellation; realtime Cloud Firestore synchronization through the Firebase JS SDK; local persistence with \texttt{AsyncStorage}; hardware integration through \texttt{expo-sensors}, \texttt{expo-haptics} and \texttt{expo-location}, with subscriptions bound to screen focus and application state; and interactive mapping with \texttt{react-native-maps}. Finally, the Jest test suite (13 suites, 93 tests) and the verification on a physical device are presented.
+This technical report documents the design, architecture, and implementation of \textbf{CineTrackReact} (\textit{ProjectReact}), the cross-platform successor of the native Android CineTrack application, developed for the Software Development and Mobile Systems (\textit{DSSMV}) course unit at ISEP. The application was rebuilt from scratch in React Native with Expo and TypeScript, keeping the same functional scope of 11 User Stories while running on both Android and iOS from a single code base. The report presents the requirements, domain model, glossary, class diagram, navigation flow, use case specifications, and design sequence diagrams. It then describes the main technical solutions: an MVC architecture adapted to React, with pure TypeScript domain models isolated from React Native; asynchronous REST communication with The Movie Database (TMDB) and the Foursquare Places API through \texttt{fetch} with request cancellation; realtime Cloud Firestore synchronization through the Firebase JS SDK; local persistence with \texttt{AsyncStorage}; hardware integration through \texttt{expo-sensors}, \texttt{expo-haptics} and \texttt{expo-location}, with subscriptions bound to screen focus and application state; and interactive OpenStreetMap mapping with Leaflet inside \texttt{react-native-webview}. Finally, the Jest test suite (13 suites, 93 tests) and the verification on a physical device are presented.
 
-\keywords{React Native, Expo, TypeScript, MVC Architecture, Cloud Firestore, Foursquare Places API, react-native-maps, Accelerometer, TMDB, Jest, DSSMV.}
+\keywords{React Native, Expo, TypeScript, MVC Architecture, Cloud Firestore, Foursquare Places API, OpenStreetMap, Leaflet, Accelerometer, TMDB, Jest, DSSMV.}
 \end{abstract}
 
 \newpage
@@ -126,7 +126,7 @@ REST clients & \texttt{fetch} with \texttt{AbortController} & Retrofit 2 with Gs
 Cloud backend & Firebase JS SDK 13 (Auth, Firestore) & Firebase Android SDK \\
 Local persistence & \texttt{AsyncStorage} & \texttt{SharedPreferences.apply()} \\
 Accelerometer and haptics & \texttt{expo-sensors}, \texttt{expo-haptics} & \texttt{SensorManager}, \texttt{Vibrator} \\
-Location and maps & \texttt{expo-location}, \texttt{react-native-maps} & \texttt{LocationManager}, OSMDroid \\
+Location and maps & \texttt{expo-location}, Leaflet in \texttt{react-native-webview} & \texttt{LocationManager}, OSMDroid \\
 External apps & \texttt{Linking.openURL()}, \texttt{Share.share()} & Implicit Intents, \texttt{ACTION\_SEND} \\
 Unit tests & Jest 30 with ts-jest & JUnit 5 \\
 \hline
@@ -906,34 +906,44 @@ export function isLikelyNotACinema(dto: FsqPlaceDto, now: Date): boolean {
 }
 \end{lstlisting}
 
-\subsection{Interactive Map: react-native-maps}
-The Android version used OSMDroid. CineTrackReact uses \texttt{react-native-maps} \cite{rn_maps_docs}, which renders the native map component of each platform. Listing \ref{lst:map} shows the user marker and the radius circle, equivalent to the translucent OSMDroid polygon. Each cinema marker uses a key that includes its selection state, because Android does not repaint a marker when only its colour changes.
+\subsection{Interactive Map: Leaflet and OpenStreetMap}
+The Android version used OSMDroid. A first React version used \texttt{react-native-maps}, but on Android that component is Google Maps and a standalone APK requires a Google Maps API key, which in turn requires a Google Cloud billing account. Expo Go hides this because it ships its own key, so the problem only appeared when building the APK. The map was therefore rewritten with Leaflet \cite{leaflet_docs} and OpenStreetMap tiles inside a \texttt{react-native-webview} \cite{rn_webview_docs}, which needs no key, behaves the same in Expo Go and in the APK, and keeps the same open map data as the Android version.
 
-\begin{lstlisting}[style=tsstyle,caption={Radius Circle and Markers (components/CinemaMap.tsx)},label={lst:map}]
-<MapView
-  ref={mapRef}
-  style={StyleSheet.absoluteFill}
-  initialRegion={regionForRadius(center, radiusKm)}
-  showsUserLocation
->
-  <Marker coordinate={center} title="Está aqui" pinColor="blue" />
-  <Circle
-    center={center}
-    radius={radiusKm * 1000}
-    strokeColor="rgba(33, 150, 243, 0.8)"
-    fillColor="rgba(33, 150, 243, 0.12)"
-    strokeWidth={2}
+The map page is a small HTML document with Leaflet loaded from a CDN with Subresource Integrity hashes. The two sides talk through messages, as Listing \ref{lst:map} shows: React Native injects the centre, radius, cinemas and selection as JSON, and the page posts back a \texttt{select} message when a marker is tapped. The page announces \texttt{ready} once loaded, and nothing is injected before that. \texttt{CinemaMap} exposes a \texttt{focusCinema} handle, so the screen can centre the map on a cinema chosen from the list. Place names are written into popups with \texttt{textContent}, so a name from Foursquare can never be interpreted as HTML.
+
+\begin{lstlisting}[style=tsstyle,caption={React Native side of the map bridge, simplified (components/CinemaMap.tsx)},label={lst:map}]
+useImperativeHandle(mapRef, () => ({
+  focusCinema: (cinema) =>
+    webViewRef.current?.injectJavaScript(
+      `window.cinetrackFocus(${cinema.latitude}, ${cinema.longitude}); true;`
+    ),
+}));
+
+// Redraw the circle and the markers whenever the data or the selection changes.
+useEffect(() => {
+  if (!isReady) return;
+  const data = { center, radiusKm, selectedId, colors, cinemas: cinemas.map(toMapCinema) };
+  webViewRef.current?.injectJavaScript(`window.cinetrackRender(${JSON.stringify(data)}); true;`);
+}, [isReady, center, radiusKm, cinemas, selectedId, theme]);
+
+const handleMessage = (event: WebViewMessageEvent) => {
+  const message = JSON.parse(event.nativeEvent.data);
+  if (message.type === 'ready') setIsReady(true);
+  else if (message.type === 'select') {
+    const cinema = cinemas.find((item) => item.id === message.id);
+    if (cinema) onSelect(cinema);
+  }
+};
+
+return (
+  <WebView<object>
+    ref={webViewRef}
+    originWhitelist={['*']}
+    source={{ html: CINEMA_MAP_HTML, baseUrl: MAP_BASE_URL }}
+    onMessage={handleMessage}
+    onLoadStart={() => setIsReady(false)}
   />
-  {cinemas.map((cinema) => (
-    <Marker
-      key={`${cinema.id}-${cinema.id === selectedId}`}
-      coordinate={{ latitude: cinema.latitude, longitude: cinema.longitude }}
-      title={cinema.name}
-      pinColor={cinema.id === selectedId ? theme.primary : theme.secondary}
-      onPress={() => onSelect(cinema)}
-    />
-  ))}
-</MapView>
+);
 \end{lstlisting}
 
 \clearpage
@@ -1099,8 +1109,11 @@ The Movie Database (TMDB), ``TMDB REST API Documentation v3,'' \url{https://deve
 \bibitem{fsq_places_api}
 Foursquare Labs, Inc., ``Foursquare Places API Documentation (v2025-06-17),'' \url{https://docs.foursquare.com/developer/reference/places-api-overview}.
 
-\bibitem{rn_maps_docs}
-react-native-maps contributors, ``react-native-maps,'' \url{https://github.com/react-native-maps/react-native-maps}.
+\bibitem{leaflet_docs}
+Leaflet, ``Leaflet 1.9 API Reference,'' \url{https://leafletjs.com/reference.html}.
+
+\bibitem{rn_webview_docs}
+react-native-webview contributors, ``React Native WebView,'' \url{https://github.com/react-native-webview/react-native-webview}.
 
 \bibitem{jest_docs}
 Jest, ``Jest Documentation,'' \url{https://jestjs.io/docs/getting-started}.
