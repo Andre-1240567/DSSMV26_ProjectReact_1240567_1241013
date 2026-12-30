@@ -20,3 +20,43 @@ Aplicação móvel multiplataforma desenvolvida em **React Native** no âmbito d
 * `src/navigation/` — Configuração de navegação (Stack e Bottom Tabs).
 * `src/screens/` — Ecrãs principais da aplicação.
 * `src/types/` — Definições de tipos e interfaces de domínio em TypeScript.
+
+## Pré-requisitos
+* **Node.js** (v20+ recomendada; builds EAS configurados com `24.12.0`) e **npm**.
+* **Expo Go** instalado no smartphone Android ou iOS (para execução em desenvolvimento).
+* Chaves de API configuradas no ficheiro `.env` (Firebase, TMDB e Foursquare Places).
+
+## Como Executar
+
+1. **Instalar dependências:**
+   ```bash
+   npm install
+   ```
+
+2. **Configurar variáveis de ambiente:**
+   Copiar o modelo e preencher as chaves reais (o ficheiro `.env` está ignorado pelo Git):
+   ```bash
+   cp .env.example .env
+   ```
+
+3. **Arrancar a aplicação (Expo Go):**
+   ```bash
+   npx expo start
+   ```
+   *(Se o telemóvel não conseguir ligar pela rede local, usar `npx expo start --tunnel ngrok`.)*
+
+## Testes e Verificação
+* **Testes unitários (Jest — 13 suites, 93 testes):**
+  ```bash
+  npm test
+  ```
+* **Verificação de tipos TypeScript (`strict`):**
+  ```bash
+  npx tsc --noEmit
+  ```
+
+## Gerar APK Android (EAS Build)
+O perfil `apk` em [`eas.json`](eas.json) gera um `.apk` standalone instalável diretamente em Android:
+```bash
+npx eas-cli build -p android --profile apk
+```
